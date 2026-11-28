@@ -35,11 +35,13 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Check game layout and shared modules
+        run: node --test tools/game_layout.test.mjs
       - name: Run Astra contracts
         working-directory: site/game/astra
         run: npm test
       - name: Run defense contracts
-        working-directory: site/etowaria-defense
+        working-directory: site/game/etowaria-defense
         run: npm test
       - name: Setup Pages
         uses: actions/configure-pages@v5

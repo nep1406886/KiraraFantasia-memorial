@@ -6,14 +6,14 @@ from pathlib import Path
 import sys
 from urllib.parse import urlsplit
 
-SITE = Path(__file__).resolve().parents[1] / "site"
+ROOT = Path(__file__).resolve().parents[1]
 
 
 class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         location = urlsplit(self.path)
         if location.path == "/":
-            target = "/etowaria-defense/"
+            target = "/site/game/etowaria-defense/"
             if location.query:
                 target += "?" + location.query
             self.send_response(302)
@@ -30,8 +30,8 @@ class Handler(SimpleHTTPRequestHandler):
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT") or (sys.argv[1] if len(sys.argv) > 1 else "8674"))
-    server = ThreadingHTTPServer(("127.0.0.1", port), partial(Handler, directory=str(SITE)))
-    print(f"Etowaria defense preview: http://localhost:{port}/etowaria-defense/", flush=True)
+    server = ThreadingHTTPServer(("127.0.0.1", port), partial(Handler, directory=str(ROOT)))
+    print(f"Etowaria defense preview: http://localhost:{port}/site/game/etowaria-defense/", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

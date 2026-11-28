@@ -1,7 +1,7 @@
 # T22h animation audit: measure what each clip of every animated roster
 # enemy model actually does, instead of trusting its name.
 #
-# The view layer (game/rl/view/enemyview.js) maps states onto clips by name:
+# Game view layers map states onto clips by name:
 # telegraph->charge_skill, skill->skill_0/skill_1, idle<->idle, damage, dead.
 # That mapping was authored from clip NAMES. This tool decodes the GLB
 # animation data directly (enemy models are plain float accessors -- no

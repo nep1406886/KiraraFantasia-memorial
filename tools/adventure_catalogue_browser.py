@@ -38,7 +38,7 @@ def main():
             browser = pw.chromium.launch(channel='msedge',args=['--enable-unsafe-swiftshader'])
             ctx = browser.new_context(viewport={'width':320,'height':568},has_touch=True,is_mobile=True,reduced_motion='reduce')
             page = ctx.new_page();watch(page)
-            page.goto(base+'/site/etowaria-defense/?review=1')
+            page.goto(base+'/site/game/etowaria-defense/?review=1')
             page.locator('#start-campaign:enabled').tap(timeout=60000)
             page.locator('[data-action="prepare"]').tap()
             before = page.evaluate('__defense.campaign.save.export()')
@@ -82,40 +82,6 @@ def main():
             check('TD removing a chosen card preserves focus on its neighbour',page.evaluate('document.activeElement.classList.contains("deck-chosen-chip")'))
             ctx.close()
 
-            for touch in [False,True]:
-                ctx = browser.new_context(viewport={'width':390,'height':844},is_mobile=touch,has_touch=touch,reduced_motion='reduce')
-                ctx.add_init_script("if(!localStorage.getItem('kirafan-rl:profile'))localStorage.setItem('kirafan-rl:meta',JSON.stringify({prologueSeen:true,tutorialSeen:true}));")
-                p = ctx.new_page();watch(p);p.goto(base+'/site/game/roguelike.html?seed=1211')
-                p.locator('#roster-start').wait_for(timeout=60000)
-                for w,h in SIZES:
-                    p.set_viewport_size({'width':w,'height':h})
-                    p.locator('.rl-roster-catalogue').evaluate('e=>e.scrollIntoView({block:"start"})')
-                    p.locator('.rl-roster-grid').evaluate('e=>e.scrollTop=0')
-                    geometry = p.evaluate('''()=>{const button=document.querySelector('#roster-start'),b=button.getBoundingClientRect(),
-                        aside=document.querySelector('.rl-companion-preview'),image=aside.querySelector('img'),a=image.getBoundingClientRect(),r=aside.getBoundingClientRect();
-                        return {start:b.top>=0&&b.bottom<=innerHeight&&button.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)),
-                            art:a.left>=r.left&&a.right<=r.right&&getComputedStyle(image).objectFit==='contain',
-                            overflow:document.querySelector('.rl-roster').scrollWidth>innerWidth,previewHeight:r.height};}''')
-                    check('RL preview and current departure fit '+str(touch)+' '+str(w),geometry['start'] and geometry['art'] and not geometry['overflow'],geometry)
-                    check('RL first card is unobscured '+str(touch)+' '+str(w),p.locator('.rl-roster-card').first.evaluate('e=>{const r=e.getBoundingClientRect(),b=document.querySelector(".rl-departure").getBoundingClientRect();return r.top>=0&&r.bottom<=b.top;}'))
-                    if touch:shot(p,'rl-catalogue-'+str(w))
-                    p.locator('.rl-roster-grid').evaluate('e=>e.scrollTop=e.scrollHeight')
-                    check('RL last card is unobscured '+str(touch)+' '+str(w),p.locator('.rl-roster-card').last.evaluate('e=>{const r=e.getBoundingClientRect(),g=document.querySelector(".rl-roster-grid").getBoundingClientRect(),b=document.querySelector(".rl-departure").getBoundingClientRect();return r.top>=Math.max(0,g.top)&&r.bottom<=b.top;}'))
-                p.set_viewport_size({'width':390,'height':844})
-                target=p.locator('.roster-card[data-card-id="47002001"]')
-                target.tap() if touch else target.click()
-                check('RL selected card and launch bar identify the same companion '+str(touch),p.locator('.rl-current-companion strong').inner_text() in p.locator('#roster-start').inner_text() and target.get_attribute('aria-pressed')=='true')
-                p.locator('.rl-current-companion').click()
-                check('RL return to card details focuses its heading '+str(touch),p.locator('.rl-selected-copy h3').evaluate('e=>e===document.activeElement&&e.getBoundingClientRect().top>=0'))
-                p.locator('.rl-growth-toggle').click()
-                check('RL growth disclosure retains the full material and ability preview '+str(touch),p.locator('.evolution-requirements').is_visible() and p.locator('.evolution-stat').count()==3)
-                p.locator('.rl-growth-toggle').click()
-                p.get_by_role('searchbox').fill('no-such-companion')
-                check('RL empty search retains the chosen departure '+str(touch),p.locator('.rl-roster-empty').is_visible() and p.locator('#roster-start').is_enabled())
-                p.get_by_role('searchbox').fill('');p.locator('#roster-start').click()
-                p.wait_for_function('!!window.kirafanRL?.world?.player',timeout=60000)
-                check('RL chosen identity reaches the real adventure '+str(touch),p.evaluate('kirafanRL.world.player.card.id')==47002001)
-                ctx.close()
             browser.close()
             check('no unhandled errors or failed resources',not report['errors'] and not report['failed'],{'errors':report['errors'],'failed':report['failed']})
     finally:

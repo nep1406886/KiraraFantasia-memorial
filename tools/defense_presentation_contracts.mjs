@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import * as THREE from "../site/vendor/three/three.module.min.js";
-import { UNIT_RULES, LEVELS } from "../site/etowaria-defense/data/campaign.js";
-import { placementCoverage, attackContains, healingContains, burstContains } from "../site/etowaria-defense/sim/targeting.js";
-import { createEnemyMotion } from "../site/etowaria-defense/render/enemy-motion.js";
-import { IdleMotion } from "../site/etowaria-defense/render/idle-motion.js";
+import { UNIT_RULES, LEVELS } from "../site/game/etowaria-defense/data/campaign.js";
+import { placementCoverage, attackContains, healingContains, burstContains } from "../site/game/etowaria-defense/sim/targeting.js";
+import { createEnemyMotion } from "../site/core/enemy-motion.js";
+import { IdleMotion } from "../site/game/etowaria-defense/render/idle-motion.js";
 import fs from "node:fs/promises";
 
 const results = [];
@@ -168,7 +168,7 @@ test("idle refuses a head bone that does not face the camera", () => {
     head.rotation.y = 0; billboard.updateMatrixWorld(true);
     assert.equal(new IdleMotion(THREE, root, 160004, { billboard }).snapshot().bones, 1);
 });
-const catalogue = JSON.parse(await fs.readFile(new URL("../site/etowaria-defense/data/units.json", import.meta.url),"utf8"));
+const catalogue = JSON.parse(await fs.readFile(new URL("../site/game/etowaria-defense/data/units.json", import.meta.url),"utf8"));
 test("canonical full names preserve canonically single names", () => {
     assert.equal(catalogue.units.find(unit => unit.id === "U01").name, "本田珠辉");
     assert.equal(catalogue.units.find(unit => unit.id === "U19").name, "小野坂小春");
@@ -178,8 +178,8 @@ test("canonical full names preserve canonically single names", () => {
 // The real BattleView and battle simulation on a stub stage: WebGL is the only
 // part left out, so these check the placement flow rather than a copy of it.
 globalThis.window ??= globalThis;
-globalThis.location ??= new URL("http://localhost/etowaria-defense/");
-const { BattleView } = await import("../site/etowaria-defense/render/battle-view.js");
+globalThis.location ??= new URL("http://localhost/site/game/etowaria-defense/");
+const { BattleView } = await import("../site/game/etowaria-defense/render/battle-view.js");
 const testAsync = async (name, fn) => { await fn(); results.push({ name, passed: true }); };
 const boardView = ({ manualClock = true, reducedMotion = false } = {}) => {
     const level = LEVELS[0];

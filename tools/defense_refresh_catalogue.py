@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / 'site'
-DATA = SITE / 'etowaria-defense/data'
+DATA = SITE / 'game/etowaria-defense/data'
 RAW = SITE / 'asset/rl/_raw'
 CLASSES = ['战士', '魔法使', '僧侣', '骑士', '炼金术士']
 ELEMENTS = ['炎', '水', '土', '风', '月', '阳']
@@ -47,7 +47,7 @@ def main():
     manifest = read(DATA / 'models.json')
     units = {row['id']: row for row in catalogue['units']}
     extra = json.loads(subprocess.check_output(['node', '--input-type=module', '-e',
-        "import {COMPANIONS} from './site/etowaria-defense/data/companions.js'; console.log(JSON.stringify(COMPANIONS));"],
+        "import {COMPANIONS} from './site/game/etowaria-defense/data/companions.js'; console.log(JSON.stringify(COMPANIONS));"],
         cwd=ROOT, encoding='utf-8'))
     for uid, cid, name, work in [*ADDITIONS, *(row[:4] for row in extra)]:
         units.setdefault(uid, {'id': uid, 'cardId': cid, 'name': name, 'shortName': name.split('（')[0], 'work': work})
@@ -56,10 +56,7 @@ def main():
         import fetch_images
         fetch_images.OUT_ROOT = SITE / 'asset/img/rl'
         jobs = []
-        roster = json.loads(subprocess.check_output(['node', '--input-type=module', '-e',
-            "import {PLAYABLE_IDS} from './site/game/rl/rosterids.js'; console.log(JSON.stringify(PLAYABLE_IDS));"],
-            cwd=ROOT, encoding='utf-8'))
-        selected = [unit['cardId'] for unit in units.values()] + roster
+        selected = [unit['cardId'] for unit in units.values()]
         for cid in sorted({cid for selected_id in selected for cid in
                            [identities[selected_id]['id'], identities[selected_id].get('evolvedId')] if cid}):
             for kind, asset in [('card', 'characard'), ('icon', 'charaicon')]:

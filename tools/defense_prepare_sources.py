@@ -1,7 +1,7 @@
 """Prepare independently audited assets for the Etowaria defense P0 scene.
 
 Original inputs stay read-only. New downloads belong to .cache/etowaria-defense,
-and exports go only to site/etowaria-defense or its documentation directory.
+and exports go only to site/game/etowaria-defense or its documentation directory.
 """
 from collections import Counter
 from hashlib import sha256
@@ -17,7 +17,7 @@ import UnityPy
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "site"
-OUT = SITE / "etowaria-defense"
+OUT = SITE / "game/etowaria-defense"
 CACHE = ROOT / ".cache" / "etowaria-defense"
 DOC = ROOT / "docs" / "etowaria-defense"
 ROOM_BUNDLES = [

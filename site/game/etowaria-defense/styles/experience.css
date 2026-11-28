@@ -1,0 +1,124 @@
+/* Responsive battle composition: fit the field first; shelves scroll locally. */
+:root { --ui-scale:1; --hud-size:calc(12px * var(--ui-scale)); }
+body { background:#f4f3eb; }
+.title-screen { background:radial-gradient(ellipse at 20% 0,#e9eedc,transparent 65%),#fbf9f1; }
+.title-menu { flex-wrap:wrap; }
+.title-menu #start-endless { background:#526d4b; border-color:#526d4b; }
+.title-menu #open-roster { flex-basis:100%; width:max-content; text-align:left; padding:3px; }
+.campaign-screen { background:#f8f7ef; }
+.campaign-battle { display:grid; --wood:#eff1e6; --wood-edge:#dce3cf; --paper:#fffef8; height:100dvh; min-height:0; padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0); background:#eef0e5; grid-template-columns:clamp(160px,14vw,220px) minmax(0,1fr); grid-template-rows:56px minmax(0,1fr) 60px 56px; grid-template-areas:"head head" "seeds view" "seeds gear" "seeds tools"; gap:0; }
+.battle-head { background:#fffdf6; border-bottom:1px solid #dbe0cc; padding:6px 14px; gap:10px; }
+.battle-heading { display:block; }
+.battle-heading h2 { color:#40523c; font-size:calc(15px * var(--ui-scale)); }
+.battle-heading p { color:#92977d; font-size:11px; }
+.battle-head .hud-button { min-height:40px; }
+.battle-context { display:none; }
+.battle-seeds { flex-direction:column; align-items:stretch; min-height:0; overflow:hidden; padding:10px; border-right:1px solid #d7dfc8; border-bottom:0; background:#f7f8ef; }
+.crea-counter { height:54px; width:100%; display:flex; flex-direction:row; justify-content:center; gap:10px; flex:none; background:#e9edd9; border:1px solid #d4ddbd; box-shadow:none; border-radius:10px; }
+.crea-counter strong { font-size:25px; color:#5b713e; }
+.crea-word { font-size:10px; color:#8d956f; }
+.crea-icon svg { width:24px; height:24px; }
+.battle-bank { display:flex; flex-direction:column; min-height:0; min-width:0; flex:1; overflow-y:auto; overflow-x:hidden; padding:4px 2px; gap:7px; touch-action:pan-y; scrollbar-width:thin; }
+.seed-card { flex:0 0 auto; display:grid; width:100%; height:68px; grid-template-columns:46px minmax(0,1fr); grid-template-rows:auto auto; align-content:center; gap:3px 7px; padding:7px; border:1px solid #d4ddc7; border-radius:10px; background:#fffef8; box-shadow:0 2px 0 #e0e5d5; }
+.seed-card .seed-art { grid-column:1; grid-row:1 / 3; width:44px; height:44px; }
+.seed-card .seed-art .portrait-icon,.seed-card .seed-art .facility-image { width:44px; height:44px; }
+.seed-card .seed-name { min-height:0; height:auto; margin:0; justify-content:flex-start; text-align:left; font-size:var(--hud-size); line-height:1.3; }
+.seed-card .seed-cost { grid-column:2; font-size:11px; justify-content:flex-start; }
+.seed-card kbd { right:auto; left:3px; top:3px; font-size:9px; }
+.seed-card:not(.unavailable):hover,.seed-card[aria-pressed="true"] { transform:none; border-color:#6b8954; box-shadow:0 0 0 2px #becfa7; background:#edf4df; }
+.seed-card:not(.unavailable)[aria-pressed="true"]::after { display:none; }
+.seed-card .seed-readiness { top:50%; transform:translateY(-50%); font-size:12px; }
+.battle-viewport { min-width:0; min-height:0; margin:10px 12px; border:1px solid #c3cfb3; border-radius:14px; box-shadow:0 5px 18px #4a5c3212; }
+.battle-tools { justify-content:center; padding:5px 12px; background:#fffdf7; border-top:1px solid #dae0ce; border-bottom:0; gap:7px; overflow-x:auto; overflow-y:hidden; scrollbar-width:thin; }
+.hud-button { font-size:var(--hud-size); min-height:42px; flex:none; border:1px solid #d4dcc8; background:#fffef8; color:#56644b; box-shadow:none; }
+.hud-button.start,.hud-button.confirm { background:#557349; color:#fffef2; border-color:#557349; }
+.hud-button[aria-pressed="true"] { background:#e2edcf; color:#466336; border-color:#85a468; }
+.gear-tray { min-height:0; background:#e8eddd; padding:3px 12px; border-bottom:0; }
+.gear-bank { padding:3px; align-items:center; overflow-x:auto; touch-action:pan-x; }
+.gear-chip { width:116px; height:46px; border-color:#cbd5bb; background:#fbfcf2; }
+.gear-chip-name { color:#65744d; }
+.gear-chip-cost { color:#8b815a; }
+.wave-meter { background:#e5ead8; }
+.wave-meter span { background:#87a96a; }
+.battle-progress strong { color:#62794a; }
+.battle-message { max-width:70%; font-size:12px; }
+.battle-tip { max-width:min(410px,80%); font-size:12px; border-color:#cbd5bb; background:#fffff4ec; }
+.battle-tip strong { font-size:12px; }
+.battle-unit-status { width:38px; }
+.battle-unit-name { font-size:10px; }
+.battle-floater { font-weight:700; text-shadow:0 1px 2px #132e1a,1px 0 #132e1a,-1px 0 #132e1a; }
+.battle-floater.damage { color:#fff6cf; }
+.battle-floater.critical { color:#ffe19a; font-size:22px; }
+.battle-floater.heal { color:#c1ffb3; }
+.board-guide { font-size:11px; color:#6b795c; border-color:#d3dec4; background:#fffef2ed; }
+.setting-row select { max-width:55%; padding:8px; border:1px solid #d2dcc7; border-radius:6px; background:#fffef8; color:#56644b; }
+.restock-search { display:flex; gap:8px; margin:12px 0; }
+.restock-search input,.restock-search select { min-width:0; min-height:42px; padding:8px; border:1px solid #d7ddcb; border-radius:8px; background:#fffdf6; font-size:12px; }
+.restock-search input { flex:1; }
+.restock-search select { max-width:36%; }
+
+@media (max-width:1000px) and (orientation:landscape), (max-height:560px) and (orientation:landscape) {
+  .campaign-battle { grid-template-columns:110px minmax(0,1fr) 58px; grid-template-rows:44px minmax(0,1fr) 54px; grid-template-areas:"seeds head tools" "seeds view tools" "seeds gear tools"; }
+  .battle-head { gap:6px; padding:2px 6px; }
+  .battle-heading h2 { font-size:12px; }
+  .battle-heading p,.battle-head .wave-meter,.next-wave,.battle-head [data-action="settings"] { display:none; }
+  .battle-head .hud-button { width:40px; min-width:40px; min-height:40px; padding:0; }
+  .battle-head .hud-button > span { display:none; }
+  .battle-seeds { padding:5px; gap:5px; }
+  .crea-counter { height:34px; gap:5px; }
+  .crea-counter strong { font-size:20px; }
+  .crea-word { display:none; }
+  .seed-card { height:54px; grid-template-columns:31px minmax(0,1fr); padding:4px; gap:2px 5px; }
+  .seed-card .seed-art,.seed-card .seed-art .portrait-icon,.seed-card .seed-art .facility-image { width:30px; height:30px; }
+  .seed-card .class-icon,.seed-card .element-icon,.seed-card kbd { display:none; }
+  .seed-card .seed-name { font-size:calc(10px * var(--ui-scale)); }
+  .seed-card .seed-cost { font-size:10px; }
+  .battle-viewport { margin:4px; border-radius:8px; }
+  .battle-tools { flex-direction:column; justify-content:flex-start; align-items:stretch; padding:4px; gap:5px; border-left:1px solid #d7dfc8; overflow-y:auto; overflow-x:hidden; }
+  .battle-tools .hud-button,.battle-tools .start { min-height:45px; min-width:0; width:100%; padding:4px 2px; font-size:10px; flex-direction:column; gap:3px; }
+  .battle-tools .start > span { font-size:9px; }
+  .placement-actions { flex-direction:column; }
+  .battle-tools:has(.placement-actions:not([hidden])) > .hud-button { display:none; }
+  .gear-tray { padding:1px 5px; }
+  .gear-chip { height:44px; }
+  .gear-tray-label { font-size:9px; }
+  .battle-tip:not(.invalid) { opacity:1; }
+  .battle-tip { padding:4px 7px; font-size:10px; }
+  .battle-tip [data-role="selected-help"],.board-guide,.battle-unit-name { display:none; }
+  .battle-message { font-size:10px; bottom:4px; top:auto; }
+  .battle-objectives { max-width:60%; }
+}
+@media (max-width:760px) and (orientation:portrait) {
+  .campaign-battle { grid-template-columns:minmax(0,1fr); grid-template-rows:50px minmax(0,1fr) 52px 96px 52px; grid-template-areas:"head" "view" "gear" "seeds" "tools"; }
+  .battle-head { padding:4px 8px; gap:5px; }
+  .battle-heading h2 { font-size:13px; }
+  .battle-heading p,.wave-meter,.next-wave,.battle-head [data-action="settings"] { display:none; }
+  .battle-head .hud-button { width:40px; min-width:40px; min-height:40px; padding:0; }
+  .battle-head .hud-button > span { display:none; }
+  .battle-seeds { flex-direction:row; align-items:center; border:0; padding:3px 6px; gap:6px; }
+  .crea-counter { width:48px; height:76px; flex-direction:column; gap:3px; }
+  .crea-counter strong { font-size:19px; }
+  .crea-word { display:none; }
+  .battle-bank { flex-direction:row; overflow-x:auto; overflow-y:hidden; touch-action:pan-x; gap:7px; padding:3px; }
+  .seed-card { display:flex; flex-direction:column; width:72px; height:82px; padding:4px; gap:1px; }
+  .seed-card .seed-art,.seed-card .seed-art .portrait-icon,.seed-card .seed-art .facility-image { width:34px; height:34px; }
+  .seed-card .seed-name { font-size:calc(9px * var(--ui-scale)); text-align:center; justify-content:center; min-height:23px; line-height:1.2; }
+  .seed-card .seed-cost { font-size:10px; justify-content:center; }
+  .seed-card kbd { display:none; }
+  .battle-viewport { margin:4px 6px; border-radius:10px; }
+  .battle-tools { justify-content:flex-start; gap:5px; padding:3px 6px; }
+  .battle-tools .hud-button { flex-direction:column; font-size:10px; min-width:46px; min-height:44px; padding:3px 6px; gap:2px; }
+  .battle-tools .start { min-width:76px; }
+  .battle-tools:has(.placement-actions:not([hidden])) > .hud-button { display:none; }
+  .placement-actions { flex-direction:row; width:100%; }
+  .placement-actions .hud-button { flex:1; flex-direction:row; }
+  .gear-tray { padding:2px 6px; }
+  .gear-chip { height:44px; }
+  .gear-tray-label { font-size:10px; }
+  .battle-unit-name,.board-guide { display:none; }
+  .battle-tip { font-size:10px; padding:5px 8px; }
+  .battle-tip [data-role="selected-help"] { display:none; }
+  .battle-objectives { max-width:65%; }
+  .battle-message { font-size:11px; max-width:90%; }
+}
+@media (prefers-reduced-motion:reduce) { .loadout *,.campaign-battle * { scroll-behavior:auto; } }

@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import vm from 'node:vm';
 import { formsFor, withCardForm, formName } from '../site/core/card-forms.js';
-import { PLAYABLE_IDS } from '../site/game/rl/rosterids.js';
 
 const root = new URL('../site/', import.meta.url);
 const read = path => readFileSync(new URL(path, root), 'utf8');
@@ -16,9 +15,8 @@ for (const card of context.window.kirafanGachaData.cards) {
     if (card.evolvedId) identities.set(card.evolvedId, card);
 }
 const original = new Map(json('asset/rl/_raw/CharacterList.json').map(row=>[row.m_CharaID,row]));
-const models = json('asset/models/manifest.json');
-const defenseModels = json('etowaria-defense/data/models.json');
-const units = json('etowaria-defense/data/units.json').units;
+const defenseModels = json('game/etowaria-defense/data/models.json');
+const units = json('game/etowaria-defense/data/units.json').units;
 function file(path) {
     assert(path && existsSync(new URL(path.split('?')[0], root)), 'missing '+path);
 }
@@ -51,7 +49,6 @@ for (const unit of units) {
     assert.equal(unit.seasonal, identities.get(unit.cardId).name.includes('【'));
     pair(unit,unit.cardId,defenseModels);
 }
-for (const id of PLAYABLE_IDS) pair(identities.get(id),id,models);
 assert.equal(units.filter(u=>u.rarity===5).length,155);
 assert.equal(units.filter(u=>u.rarity===5||u.seasonal).length,157);
-console.log(`PASS ${units.length} defense and ${PLAYABLE_IDS.length} adventure card pairs: identity, rarity, art, models and actions`);
+console.log(`PASS ${units.length} defense card pairs: identity, rarity, art, models and actions`);

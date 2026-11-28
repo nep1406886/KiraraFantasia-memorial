@@ -1,0 +1,488 @@
+/* Native game shell. Canvas, status controls, modal dialogs: one shared theme. */
+:root { --hp-good: #278a5b; --hp-critical: #9f243d; --hp-track: #e7eee2; }
+.menu-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.menu-tools .native-button { white-space: nowrap; padding-inline: 4px; }
+.title-menu > .text-button { font-size: .9rem; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.campaign-screen { background: url("../../../asset/img/rl/ui/scene_room.webp") center / cover; }
+.campaign-map { height: 100dvh; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding: 20px 3vw; }
+.campaign-header { display: flex; align-items: center; gap: 22px; border-width: 13px 20px; padding: 0; flex-shrink: 0; }
+.campaign-header > span { color: var(--muted); flex: 1; }
+.campaign-header h2 { font-size: 1.55rem; }
+.campaign-map-body { display: grid; grid-template-columns: minmax(220px, .72fr) minmax(0, 1.28fr); gap: 22px; flex: 1; min-height: 0; max-width: 1360px; width: 100%; margin: 0 auto; }
+.campaign-chapter { display: flex; flex-direction: column; min-height: 0; padding: 0; overflow: hidden; }
+/* 章节插画：原作是 3:2 的手绘场景图（956×640）。原来的 flex:1 会把
+   它按容器高度任意拉伸——宽高比一变，草地的地平线就被压扁、云也被
+   裁成一条。改用固定 3:2 比例 + cover，并给一层内阴影把插画压进纸面
+   （与原作章节卡片一致）。 */
+.chapter-landscape {
+  flex: none; width: 100%; aspect-ratio: 3 / 2; min-height: 0;
+  background: url("../assets/stage/day.webp") center / cover no-repeat;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px rgba(112, 72, 57, .12), 0 1px 3px rgba(112, 72, 57, .10);
+}
+.chapter-description { padding: 20px 10px 8px; }
+.chapter-kicker { margin-bottom: 4px; color: #92723d; font-size: .72rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.chapter-description h3 { font-family: "KaiTi", "STKaiti", serif; font-size: 1.8rem; margin-bottom: 10px; }
+.chapter-description > p { font-size: .95rem; }
+.chapter-description > p.muted { font-size: .85rem; }
+.campaign-chapter[data-theme="camp"] .chapter-landscape { background-image: url("../assets/stage/camp.webp"); }
+.campaign-chapter[data-theme="night"] .chapter-landscape { background-image: url("../assets/stage/camp.webp"); filter: saturate(.82) brightness(.72); }
+.campaign-chapter[data-theme="water"] .chapter-landscape { background-image: url("../assets/stage/water.webp"); }
+/* 黎明章复用白日场景图，乘一层暖橙滤镜读成「天亮前」。 */
+.campaign-chapter[data-theme="dawn"] .chapter-landscape { background-image: url("../assets/stage/day.webp"); filter: saturate(.88) sepia(.22) brightness(.94); }
+.campaign-faces { display: flex; gap: 15px; margin: 20px 0; }
+.campaign-faces .portrait-icon { width: 66px; margin: 0; }
+.campaign-selection { min-width: 0; padding: 3px 12px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; scrollbar-width: thin; }
+.setup-banner-slot:empty { display: none; }
+.setup-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--line-gold); border-radius: 9px; background: linear-gradient(110deg, var(--paper-sunken), var(--paper-raised)); box-shadow: 0 2px 0 var(--line-gold)55; }
+.setup-banner p { margin: 0; font-size: .82rem; line-height: 1.4; }
+.setup-banner-actions { display: flex; flex-shrink: 0; gap: 6px; }
+.campaign-levels { display: flex; flex-direction: column; gap: 14px; flex-shrink: 0; }
+.campaign-chapter-group { display: grid; gap: 7px; padding: 10px; border: 1px solid var(--line-paper); border-radius: 12px; background: var(--paper-raised)b8; }
+.campaign-chapter-group.endless-group { border-color: #b9a3e8; background: linear-gradient(135deg, #fbf8ff, var(--paper-raised)); }
+.chapter-group-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 0 3px; }
+.chapter-group-title { color: #684e2c; font-size: .98rem; }
+.endless-group .chapter-group-title { color: #60418d; }
+.chapter-group-meta { color: var(--muted); font-size: .72rem; white-space: nowrap; }
+.chapter-levels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.level-choice { min-width: 0; }
+.level-choice[aria-pressed="true"] { border-color: var(--focus); background: #f1f7fd; box-shadow: 0 0 0 2px white inset; }
+/* 锁定关卡：原作里锁住的按钮是「压下去的纸」，不是死灰块。保留纸色、
+   降低对比度，用虚线弱化边缘并轻微内缩，让它读起来是「还没揭开」而不是
+   「坏掉了」。 */
+.level-choice:disabled {
+  background: #f6f3e9;
+  color: #8b8578;
+  border-color: #ded5c2;
+  border-style: dashed;
+  box-shadow: inset 0 1px 3px #0000000a;
+}
+.level-choice:disabled .level-number { opacity: .65; }
+.level-choice:disabled .level-state { opacity: .8; }
+.level-number { font-size: 1.35rem; font-weight: 700; }
+.level-choice-copy strong { display: block; font-size: 1.1rem; }
+.level-choice-copy small { display: block; color: var(--muted); margin-top: 5px; font-size: .8rem; }
+.level-state { font-size: .82rem; white-space: nowrap; }
+.level-brief { padding: 5px 3px; }
+.level-brief h3 { font-size: 1.2rem; margin-bottom: 6px; }
+.level-brief p { font-size: .85rem; margin-top: 5px; }
+.level-facts, .result-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 15px 0; padding: 12px 0; border-block: 1px solid var(--line-soft); }
+.level-facts dt, .result-stats dt { color: var(--muted); font-size: .76rem; }
+.level-facts dd, .result-stats dd { margin: 5px 0 0; font-size: 1.05rem; font-weight: 700; }
+/* 结算数值回归 spec §3 的衬线（Noto Serif SC/STSong）+ 表格数字：滚动时
+   数位不跳动，读起来是「盖了章的战报」；选关页的 level-facts 保持无衬线
+   原样。章节题词（.chapter-description h3）与铃印（.result-seal）仍用楷体，
+   那两处不在 spec §3 的结算面范围内。 */
+.result-stats dd { font-family: "Noto Serif SC", "STSong", serif; font-variant-numeric: tabular-nums; }
+.campaign-map-actions { display: flex; align-items: center; gap: 15px; margin-top: auto; }
+.campaign-map-actions p { font-size: .8rem; flex: 1; }
+.campaign-map-actions .native-button { white-space: nowrap; font-size: 1.2rem; min-height: 62px; padding-block: 18px; }
+.campaign-disclosure { font-size: .73rem; color: var(--muted); text-align: center; }
+.save-problem { flex-shrink: 0; font-size: .86rem; background: #fffce5; border: 1px solid var(--line-gold); padding: 10px 14px; border-radius: 7px; }
+.seed-fallback { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 8px;
+  background: linear-gradient(135deg, #ffe9b8, #c68a3c); color: #fff; font-weight: 800; font-size: 1.1rem; text-shadow: 0 1px 2px #0006; }
+.seed-art .gear-art { width: 100%; height: 100%; display: grid; place-items: center; border-radius: 8px;
+  font-size: 24px; line-height: 1; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.4); }
+.seed-art .gear-art { background: linear-gradient(135deg, #c8b7e8, #6a4fa5); }
+.seed-art .gear-master    { background: linear-gradient(135deg, #ffd98a, #b3701d); }
+.seed-art .gear-star      { background: linear-gradient(135deg, #bcd6f8, #2a4a8b); }
+.seed-art .gear-universal { background: linear-gradient(135deg, #d9e6e0, #4c6b60); }
+.seed-art .gear-unique    { background: linear-gradient(135deg, #e6c2f3, #6a2d91); }
+.seed-art .gear-cls-fighter    { background: linear-gradient(135deg, #ffc9c9, #b83030); }
+.seed-art .gear-cls-magician    { background: linear-gradient(135deg, #c8dcff, #274a91); }
+.seed-art .gear-cls-priest    { background: linear-gradient(135deg, #ffe9b0, #b07c1d); }
+.seed-art .gear-cls-knight    { background: linear-gradient(135deg, #cdeaf1, #157a91); }
+.seed-art .gear-cls-alchemist    { background: linear-gradient(135deg, #d9ecc0, #4c8a3a); }
+
+
+.campaign-dialog > h2 { font-size: 1.55rem; margin-bottom: 16px; }
+.campaign-dialog [data-role="story"] > p { padding: 12px 0; font-size: 1.04rem; line-height: 1.85; }
+.campaign-dialog [data-role="opening-tip"] { background: var(--paper-sunken); padding: 13px; border-radius: 7px; }
+.campaign-dialog .dialog-actions { flex-wrap: wrap; }
+.campaign-dialog .native-button { white-space: nowrap; }
+.opening-steps { display: grid; gap: 9px; margin: 14px 0 8px; padding: 0; list-style: none; counter-reset: tutorial; }
+.opening-steps li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 8px; align-items: start; padding: 8px 10px; border: 1px solid var(--line-soft); border-radius: 8px; background: var(--paper-raised); counter-increment: tutorial; }
+.opening-steps li::before { content: counter(tutorial); display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #e7c052; color: #5b4117; font-weight: 800; }
+.opening-steps strong, .opening-steps span { display: block; }
+.opening-steps strong { font-size: .9rem; }
+.opening-steps span { margin-top: 2px; color: var(--muted); font-size: .8rem; line-height: 1.45; }
+.result-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); text-align: center; }
+.reward-list { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 18px; }
+.reward-list > div { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.reward-list .portrait-icon { width: 64px; }
+
+/* 结算页：胜负徽标 + 成就卡 + 挑战条。整块沿用纸面 token，只靠
+   金色描边与轻轻的内阴影区分层级。战报文字同 spec §3 结算面用衬线。 */
+.result-banner {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; padding: 10px 14px; border-radius: 10px;
+  border: 1px solid var(--line-paper); background: var(--paper-raised);
+  font-family: "Noto Serif SC", "STSong", serif; font-size: 1.15rem; font-weight: 700;
+}
+.result-banner--won { border-color: var(--gold-deep); background: linear-gradient(100deg, var(--paper-sunken), var(--paper-raised)); box-shadow: inset 0 0 0 1px #fff; }
+.result-banner--lost { border-color: #cbb7a4; background: #faf6ef; color: #6b5a4a; }
+.result-badge {
+  display: grid; place-items: center; flex: none;
+  width: 26px; height: 26px; border-radius: 50%;
+  font-family: var(--font-sans, sans-serif); font-size: .95rem; font-weight: 800;
+}
+.result-banner--lost .result-badge { color: var(--paper-raised); background: #b3a294; }
+/* 金印：胜利与无尽新纪录的印章，直接替换横幅里的 ✓ 徽位，不再在
+   横幅外另叠金色装饰。盖章动画走 CSS，shell.css 的全局减动效覆盖。 */
+.result-seal {
+  display: grid; place-items: center; flex: none;
+  padding: 5px 9px; border-radius: 9px;
+  background: var(--gold-deep); color: var(--paper-raised);
+  font-family: "KaiTi", "STKaiti", serif; font-size: 1rem; font-weight: 800;
+  letter-spacing: .14em; text-indent: .14em;
+  box-shadow: inset 0 0 0 1.5px #fff7;
+  transform: rotate(-4deg);
+  animation: seal-stamp .5s cubic-bezier(.2, 1.4, .4, 1) both;
+}
+@keyframes seal-stamp {
+  from { opacity: 0; transform: rotate(-4deg) scale(1.7); }
+  to { opacity: 1; transform: rotate(-4deg) scale(1); }
+}
+
+/* 结算底图：原作闲置横幅 scene_store.webp（1600×1280，与已接线的
+   title/select/result 同族场景画，此前全站零引用）。wrapper 负责裁剪并
+   压到纸面文字之下（.panel 的 filter 自建层叠上下文，z-index:-1 不会穿出
+   纸框），开窗时 12s 慢推 scale 1→1.03；基础态即终帧，减动效下
+   （shell.css 的 OS @media 与 body.reduced-motion 两处全局 animation:none）
+   静止在推近后的构图。 */
+.result-scene { position: absolute; inset: 0; overflow: hidden; z-index: -1; pointer-events: none; }
+.result-scene::before {
+  content: ""; position: absolute; inset: 0;
+  background: url("../../../asset/img/rl/ui/scene_store.webp") center / cover no-repeat;
+  opacity: .16;
+  transform: scale(1.03);
+  animation: result-scene-push 12s ease-out both;
+}
+@keyframes result-scene-push {
+  from { transform: scale(1); }
+  to { transform: scale(1.03); }
+}
+/* 盖印结算（胜利/无尽新纪录）换书房底纹：原作闲置横幅 scene_study.webp
+   （1600×1280，此前全站零引用）。构图与慢推动画沿用上面的 result-scene
+   通道，只换图源并轻压亮度饱和度（低透明压暗，不抢纸面文字）；失守
+   保留 store 底纹，胜负在底图上也能读出来。 */
+.result-dialog--sealed .result-scene::before {
+  background-image: url("../../../asset/img/rl/ui/scene_study.webp");
+  filter: brightness(.94) saturate(.92);
+}
+
+/* 结算金粒：盖印后的迸发。实色 --gold-deep 小圆点＋柔投影、正常混合
+   ——亮纸（--paper-raised 近白）上 screen 提亮混合不可见，spec §1 反
+   neon。8~12 粒由 JS 生成、单粒约 700ms，主摘除走 animationend、JS
+   setTimeout 兜底清容器；shell.css 两处全局减动效会把动画关成透明
+   静止，JS 侧 still 口径则直接不生成。 */
+.result-fx { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.result-spark {
+  position: absolute; bottom: -6px; border-radius: 50%;
+  background: var(--gold-deep);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--ink-warm) 35%, transparent);
+  opacity: 0;
+  animation: result-spark .72s ease-out both;
+  animation-delay: var(--d, 0ms);
+}
+@keyframes result-spark {
+  0% { opacity: 0; transform: translate(0, 0) scale(.55); }
+  14% { opacity: .95; }
+  100% { opacity: 0; transform: translate(var(--dx, 0px), var(--dy, -120px)) scale(1); }
+}
+
+/* 结算揭示：四块按 DOM 顺序错峰（统计→横幅→摘要→成就），--i 由
+   finish() 装配时写入。单发 400ms 柔和缓动、110ms×--i 延迟：最晚一档
+   330ms，整段错峰 ≤450ms，不加蓄力停顿。基础态即终态，`both` 只在延迟
+   期按 from 藏块；减动效由 shell.css 的两处全局 animation:none 兜底直出。 */
+.result-reveal { animation: result-reveal .4s ease-out both; animation-delay: calc(110ms * var(--i, 0)); }
+@keyframes result-reveal {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+.result-summary { margin: 0; color: var(--muted); font-size: .84rem; text-align: center; }
+
+.result-achievements { display: grid; gap: 6px; width: 100%; }
+.result-achievement {
+  display: flex; align-items: flex-start; gap: 9px;
+  padding: 8px 11px; border-radius: 9px;
+  border: 1px solid #e6d9b8; border-left: 3px solid var(--gold-deep);
+  background: var(--paper-raised);
+  animation: achievement-rise .4s ease-out both;
+  /* 基点随成就块（--i:3 档，110ms×3）落地后逐条展开，条间仍差 110ms。 */
+  animation-delay: calc(330ms + 110ms * var(--i, 0));
+}
+@keyframes achievement-rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.result-achievement-star { flex: none; color: var(--gold-deep); font-size: 1rem; line-height: 1.35; }
+.result-achievement strong { display: block; font-size: .88rem; color: #7a5c1e; }
+.result-achievement small { display: block; margin-top: 2px; font-size: .76rem; color: var(--muted); line-height: 1.45; }
+
+.result-challenge {
+  display: flex; align-items: center; gap: 8px;
+  width: 100%; padding: 8px 12px; border-radius: 9px;
+  border: 1px dashed #d9cdb6; background: #faf7ef;
+  font-size: .82rem; color: #7c7266;
+}
+.result-challenge.is-complete { border: 1px solid var(--gold-deep); border-style: solid; background: #fffbe8; color: #6b5416; font-weight: 600; }
+.result-challenge-mark { flex: none; font-weight: 800; }
+.result-challenge.is-complete .result-challenge-mark { color: var(--gold-ink); }
+.achievement-card { opacity: .55; }
+.achievement-card.unlocked { opacity: 1; }
+.achievement-card.unlocked .codex-enemy-art { color: #c9a227; }
+
+.battle-table-wrap { overflow-x: auto; margin-top: 15px; }
+.battle-table { width: 100%; border-collapse: collapse; font-size: .84rem; }
+.battle-table caption { text-align: left; margin-bottom: 10px; font-weight: 700; }
+.battle-table th, .battle-table td { padding: 10px 7px; text-align: left; border-bottom: 1px solid #e7dfce; }
+.battle-table td:nth-child(3) { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.import-label { display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.import-label input { max-width: 150px; margin-left: 10px; font-size: .7rem; }
+
+/* 里程碑独立 toast：素材入账等提示仍走 .battle-message（z-4 顶部胶囊，
+   battle.css:165），本块放它下方一行、上下并存互不覆盖；同为 z-4，
+   压不过选卡提示（.battle-tip z-5，battle.css:156）与暂停遮罩（z-6）。
+   pointer-events:none 不挡战场点击；入场 180ms 柔和缓动（spec §1），
+   基础态即终态，减动效被 shell.css 全局 animation:none 压平后仍可读。 */
+.milestone-toast {
+  position: absolute; top: 48px; left: 50%; transform: translate(-50%, 0);
+  z-index: 4; pointer-events: none;
+  max-width: min(92%, 560px); padding: 5px 15px; border-radius: 16px;
+  border: 1px solid var(--line-gold);
+  background: color-mix(in srgb, var(--paper-raised) 92%, transparent);
+  color: var(--gold-ink); font-size: .84rem; font-weight: 700;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--ink-warm) 18%, transparent);
+  animation: milestone-in .18s ease-out;
+}
+@keyframes milestone-in {
+  from { opacity: 0; transform: translate(-50%, -4px); }
+}
+
+@media (max-width: 1100px) {
+  .campaign-map { padding: 12px; gap: 12px; }
+  .campaign-map-body { grid-template-columns: minmax(180px, .55fr) minmax(0, 1fr); gap: 12px; }
+  .chapter-levels { grid-template-columns: 1fr; }
+  .campaign-selection { padding: 0; border-width: 15px; gap: 10px; }
+  .campaign-chapter { border-width: 16px; }
+  .chapter-description { padding: 15px 3px 4px; }
+  .chapter-description h3 { font-size: 1.5rem; }
+  .campaign-faces { gap: 8px; }
+  .campaign-faces .portrait-icon { width: 50px; }
+  .level-choice { min-height: 70px; gap: 8px; padding: 8px 10px; grid-template-columns: 46px minmax(0, 1fr) auto; }
+  .level-choice-copy strong { font-size: 1rem; }}
+@media (max-width: 767px) and (orientation: portrait) {
+  .campaign-map { height: auto; min-height: 100dvh; padding: 10px; }
+  .campaign-header { gap: 10px; border-width: 10px; flex-wrap: wrap; }
+  .campaign-header h2 { flex: 1; font-size: 1.25rem; }
+  .campaign-header > span { display: none; }
+  .campaign-header .native-button { font-size: .85rem; padding-inline: 5px; }
+  .campaign-map-body { display: flex; flex-direction: column; gap: 12px; }
+  .campaign-chapter { min-height: 0; display: grid; grid-template-columns: 30% minmax(0, 1fr); gap: 13px; border-width: 13px; }
+  .chapter-landscape { min-height: 110px; }
+  .chapter-description { padding: 0; }
+  .chapter-description h3 { font-size: 1.22rem; }
+  .chapter-description > p { font-size: .8rem; }
+  .chapter-description > p.muted, .campaign-faces { display: none; }
+  .campaign-selection { border-width: 15px; padding: 0; overflow: visible; }
+  .campaign-levels { gap: 10px; }
+  .campaign-chapter-group { padding: 8px; }
+  .chapter-levels { grid-template-columns: 1fr; gap: 6px; }
+  .setup-banner { align-items: flex-start; flex-direction: column; }
+  .setup-banner-actions { width: 100%; }
+  .setup-banner-actions .native-button { flex: 1; }
+  .level-choice-copy strong { font-size: .94rem; }
+  .level-number { font-size: 1.15rem; }
+  .level-state { font-size: .7rem; }
+  .level-brief p { font-size: .8rem; }
+  .level-facts { gap: 8px; }
+  .level-facts dd { font-size: .94rem; }
+  .campaign-map-actions { flex-direction: column; align-items: stretch; }
+  .campaign-map-actions > p { display: none; }
+  .campaign-dialog { border-width: 15px; padding-inline: 4px; }
+  .result-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }}
+@media (max-height: 560px) and (orientation: landscape) {
+  .campaign-map { padding: 8px 14px; gap: 6px; }
+  .campaign-header { border-width: 7px 13px; }
+  .campaign-header h2 { font-size: 1.2rem; }
+  .campaign-map-body { grid-template-columns: minmax(150px, .52fr) minmax(0, 1.4fr); }
+  .chapter-description { padding-top: 5px; }
+  .chapter-description > .muted, .campaign-faces { display: none; }
+  .chapter-landscape { min-height: 80px; }
+  .chapter-description h3 { font-size: 1.1rem; }
+  .chapter-description p { font-size: .78rem; }
+  .level-choice { min-height: 59px; }}
+@media (prefers-reduced-motion: reduce) {
+  .resource-pickup, .seed-card { transition: none; }}
+@media (forced-colors: active) {
+  .life-track { border: 1px solid CanvasText; background: Canvas; }
+  .life-fill { background: Highlight; forced-color-adjust: none; }
+  .critical .life-fill { background: CanvasText; }}
+
+/* ─── 图鉴与换卡对话框 ───────────────────────────────────────────── */
+.codex-dialog { max-width: min(92vw, 1080px); }
+.codex-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+/* 图鉴页签：换上原作 CommonUI 的 WindowTab / WindowTabActive 九宫格
+   （两图此前全站零引用）。纸身 50×54、1px 暖描边、顶部圆角；active 版
+   顶边贴住上沿、底部外扩与窗体相接，两态剪影不同，切片按 alpha 实测：
+   inactive 纸身约 x10-38 / y13-53，active 纸身约 x10-39 / y0-53 且底部
+   全宽外扩。border-width 与切片一一对应，剪影比例不变形。选择器带全三类
+   （.native-button.compact.codex-tab，特异性 0,3,0）压过 shell.css 里
+   .native-button.compact 的 12px 均一边（0,2,0）——只写 .codex-tab（0,1,0）
+   会被压掉，inactive 态纸身塌成 22px 高、与 active 态剪影不一致（实测过）。
+   :active 再覆写一次边图源，防止按住时闪回 CommonButtonPush。
+   字号、热区与 aria 语义不变。 */
+.native-button.compact.codex-tab {
+  border-style: solid;
+  border-width: 16px 12px 3px 12px;
+  border-image: url("../assets/ui/WindowTab.png") 16 12 3 12 fill stretch;
+}
+.native-button.compact.codex-tab[aria-pressed="true"] {
+  border-width: 3px 11px 4px 11px;
+  border-image: url("../assets/ui/WindowTabActive.png") 3 11 4 11 fill stretch;
+  color: #5b3508;
+}
+.codex-tab:active:not(:disabled) { border-image-source: url("../assets/ui/WindowTab.png"); }
+.codex-tab[aria-pressed="true"]:active:not(:disabled) { border-image-source: url("../assets/ui/WindowTabActive.png"); }
+.codex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px;
+  max-height: min(52vh, 460px); overflow-y: auto; scrollbar-width: thin; align-content: start;
+  border-block: 1px solid var(--line-soft); padding: 8px 2px; }
+/* 图鉴卡片：固定「图标 + 单行名称」的最小高度，避免头像还没解码时
+   卡片塌成一条、网格高低不齐（截图实测过）。名称统一两行高度，
+   长短名字都不会改变卡片尺寸。 */
+.codex-card {
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+  gap: 4px; padding: 7px 4px; min-height: 76px;
+  border: 1.5px solid var(--line-strong); border-radius: 9px; background: var(--paper-warm);
+  cursor: pointer; text-align: center;
+  transition: border-color .15s ease-out, background .15s ease-out, transform .15s ease-out;
+}
+.codex-card:hover { border-color: var(--focus); background: var(--paper-raised); transform: translateY(-1px); }
+.codex-card:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.codex-card .seed-name {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden; overflow-wrap: anywhere;
+  font-size: .74rem; line-height: 1.25; min-height: 1.9em; max-height: 2.5em;
+}
+.codex-card .seed-art { flex: none; }
+.codex-card .seed-art { width: 44px; height: 44px; display: grid; place-items: center; }
+.codex-card .seed-art .portrait-icon, .codex-card .seed-art .facility-image { width: 44px; height: 44px; }
+.codex-card .seed-art .gear-icon { width: 40px; height: 40px; object-fit: contain; }
+.codex-enemy-art { position: relative; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 8px;
+  background: linear-gradient(135deg, #e9d8b8, #a8823f); color: #fff; font-size: 1.2rem; font-weight: 800; }
+/* 来客特性徽章：贴在卡背右上，颜色按威胁类型区分，图鉴可当战术速查。 */
+.codex-traits { position: absolute; top: -6px; right: -8px; display: flex; flex-wrap: wrap;
+  justify-content: flex-end; gap: 2px; max-width: 74px; pointer-events: none; }
+.codex-trait { display: inline-block; padding: 0 3px; border-radius: 3px;
+  font-size: .56rem; font-style: normal; font-weight: 800; line-height: 13px;
+  color: #fff; background: var(--ink-warm); border: 1px solid #fff8; white-space: nowrap; }
+.codex-trait.trait-boss { background: #8b2f4a; }
+.codex-trait.trait-healer { background: #3f8a5c; }
+.codex-trait.trait-summon { background: #6a4a94; }
+.codex-trait.trait-armor { background: #6b6f7a; }
+.codex-trait.trait-hop { background: #b07a24; }
+.codex-trait.trait-ranged { background: #35688f; }
+.codex-trait.trait-revive { background: #7a5470; }
+.codex-trait.trait-thorns { background: #9a5a30; }
+.codex-trait.trait-cry { background: #a2662e; }
+.codex-trait.trait-roar { background: #6e4a2e; }
+/* 详情区：来客拆成「数值／初见章节／反制＋免疫」三段小结构，不再用
+   单行 min-height 撑高度；空态直接隐藏，避免留一条空纸带。 */
+.codex-detail { margin-top: 10px; font-size: .84rem; background: var(--paper-sunken);
+  border-radius: 7px; padding: 7px 12px; }
+.codex-detail:empty { display: none; }
+.codex-detail-rows { display: grid; gap: 4px; }
+.codex-detail-stats, .codex-detail-seen { display: block; line-height: 1.55; }
+.codex-detail-seen { color: var(--gold-ink); font-weight: 700; }
+.codex-detail-counters { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; line-height: 1.55; }
+.codex-detail-counters b { font-size: .76rem; color: var(--ink-warm); letter-spacing: .06em; }
+.codex-counter-chip { display: inline-block; padding: 1px 8px; border-radius: 999px;
+  border: 1px solid var(--line-gold); background: var(--paper-raised);
+  font-style: normal; font-size: .76rem; font-weight: 700; color: var(--ink-warm); }
+/* 详情里的特性徽章：与卡背 codex-traits 同一套配色，只是静态排列。 */
+.codex-traits--inline { position: static; max-width: none; }
+/* 来客小像：等比装进 44px 占位格，卡格尺寸由 codex-card 固定，不抖动。 */
+.codex-enemy-thumb { width: 100%; height: 100%; object-fit: contain; }
+
+/* 图鉴卡面大图页：同伴读原作 750×1000 卡面（unit.card 字段，缺文件
+   时 onerror 回退 128px 头像等比放大），来客现拍 288px 留影（96px 缓存
+   只作网格缩略）。窗体沿用 .panel/.app-dialog 皮肤，这里只管大图舞台：
+   1.5px 墨线、12px 圆角、暖纸底，与 spec §4 纸面板规范一致。 */
+.codex-view-dialog { max-width: min(92vw, 560px); }
+.codex-view-caption { margin: 0 0 10px; font-size: .8rem; color: var(--gold-ink); font-weight: 700; }
+.codex-view-stage {
+  display: grid; place-items: center; min-height: 240px; padding: 10px;
+  border: 1.5px solid var(--line-strong); border-radius: 12px;
+  background: linear-gradient(160deg, var(--paper-sunken), var(--paper-raised));
+}
+.codex-view-stage img {
+  max-width: 100%; max-height: min(56vh, 520px); object-fit: contain;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--ink-warm) 22%, transparent);
+}
+/* 无任何图源时的字母牌占位（来客未拍、画面未就绪）。 */
+.codex-view-fallback {
+  display: grid; place-items: center; width: 120px; height: 160px;
+  border: 1.5px dashed var(--line-strong); border-radius: 12px;
+  background: var(--paper-sunken); color: var(--ink-warm);
+  font-size: 2.4rem; font-weight: 800;
+}
+.codex-view-help { margin: 10px 0 0; font-size: .84rem; line-height: 1.55; color: var(--ink-warm); }
+
+/* 城镇建设弹窗：素材做成芯片，建筑卡带等级进度与满级徽章。
+   原来素材是一段「名字×0 名字×0…」挤在一起，建筑只有白底细边，
+   看不出养成进度，也看不出为什么不能升级。 */
+.town-material-title { margin: 0 0 6px; font-size: .78rem; font-weight: 700; color: var(--muted); letter-spacing: .06em; }
+.town-material-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.town-material-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 4px 9px; border-radius: 999px;
+  border: 1px solid #dccfae; background: var(--paper-raised);
+  font-size: .76rem; color: var(--ink-warm);
+}
+.town-material-chip b { font-variant-numeric: tabular-nums; color: #7a5c1e; }
+.town-material-dot { width: 8px; height: 8px; border-radius: 50%; border: 1px solid #b09b74; background: #d9c9a5; }
+.town-material-dot.mat-M1 { background: #e09a7a; }
+.town-material-dot.mat-M2 { background: #7ab8d9; }
+.town-material-dot.mat-M3 { background: #e0c17a; }
+.town-material-dot.mat-M4 { background: #9ecf8f; }
+.town-material-dot.mat-M5 { background: #a89ac9; }
+
+.town-buildings { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 12px; margin-top: 14px; }
+.town-card {
+  display: flex; flex-direction: column; gap: 7px;
+  padding: 12px 13px; border: 1.5px solid var(--line-strong); border-radius: 10px;
+  background: var(--paper-warm);
+  box-shadow: 0 1px 0 #fff inset, 0 2px 6px #a08a5a14;
+}
+.town-card.is-maxed { border-color: var(--gold-deep); background: linear-gradient(150deg, var(--paper-sunken), var(--paper-raised)); }
+.town-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.town-card-head strong { font-size: .96rem; }
+.town-card-level { flex: none; font-size: .74rem; font-weight: 700; color: var(--gold-ink); font-variant-numeric: tabular-nums; }
+.town-card.is-maxed .town-card-level { color: var(--gold-ink); }
+/* 等级刻度：一格一级，已达填金。 */
+.town-card-track { display: flex; gap: 3px; }
+.town-card-track i { flex: 1; height: 4px; border-radius: 2px; background: #e3d8c0; }
+.town-card-track i.is-filled { background: linear-gradient(90deg, #d9b14e, var(--gold-deep)); }
+.town-card-origin { color: var(--muted); font-size: .72rem; }
+.town-card-desc { font-size: .8rem; margin: 0; line-height: 1.55; color: #5a4a3a; }
+.town-card-cost { font-size: .76rem; margin: 0; color: var(--muted); line-height: 1.5; }
+.town-card.is-maxed .town-card-cost { color: var(--gold-ink); }
+.town-card-upgrade { align-self: flex-start; margin-top: 2px; }
+.town-card-badge { align-self: flex-start; font-size: .74rem; font-weight: 700; color: var(--gold-ink); }
+
+/* 换卡满编：换出选择行 */
+/* 换卡：当前卡组 / 可换入 两段分区。原来两块卡平铺在一起，分不清哪边
+   是「换出的」哪边是「换进的」。 */
+.restock-section { display: flex; flex-direction: column; gap: 7px; margin: 0 0 10px; padding: 9px 11px;
+  border: 1px solid var(--line-paper); border-radius: 10px; background: var(--paper-raised); }
+.restock-section-title { margin: 0; font-size: .78rem; font-weight: 700; color: #7a6244; letter-spacing: .04em; }
+.restock-pool-title { margin: 12px 0 6px; font-size: .78rem; font-weight: 700; color: #7a6244; letter-spacing: .04em; }
+.restock-drop-row { display: flex; flex-direction: column; gap: 7px; font-size: .8rem; }
+.restock-drop-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+.restock-drop-chip { padding: 3px 10px; border-radius: 999px; border: 1.5px solid var(--line-gold); background: var(--paper-raised); font-size: .76rem; cursor: pointer; }
+.restock-drop-chip:disabled { cursor: default; opacity: .72; }
+.restock-drop-chip.active { background: var(--paper-sunken); border-color: var(--ink-warm); }

@@ -33,7 +33,7 @@ def main():
     sources.append(source)
     manifest, source = read("site/asset/models/manifest.json")
     sources.append(source)
-    playable, source = read("site/etowaria-defense/data/units.json")
+    playable, source = read("site/game/etowaria-defense/data/units.json")
     sources.append(source)
     voices, source = read("site/asset/rl/voices.json")
     sources.append(source)

@@ -6,8 +6,8 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageOps
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "site/etowaria-defense/assets/stage"
-ROOM = ROOT / "site/etowaria-defense/assets/room"
+OUT = ROOT / "site/game/etowaria-defense/assets/stage"
+ROOM = ROOT / "site/game/etowaria-defense/assets/room"
 
 
 def main():

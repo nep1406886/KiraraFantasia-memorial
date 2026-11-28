@@ -1,0 +1,63 @@
+<!doctype html><html><head><meta charset="utf-8"><title>DS sprite exporter</title></head><body style="margin:0;background:#475067"><script type="module">
+import * as loader from '../site/core/loader.js';
+import * as actors from '../site/core/actor.js';
+import { posedBounds, applyAuthoredMaterials } from '../site/core/model-presentation.js';
+const {THREE} = await loader.loadModules();
+const renderer = new THREE.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true});
+const W=384,H=320,N=8;
+renderer.setSize(W,H); renderer.setClearColor(0,0);renderer.setPixelRatio(1);
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.NoToneMapping;
+document.body.append(renderer.domElement);
+window.ready=true;
+window.exportActor=async function(spec){
+  const scene=new THREE.Scene();
+  scene.add(new THREE.AmbientLight(0xffffff,2));
+  let actor=null,loaded=null,root,mixer;
+  if(spec.player){actor=await actors.create({resourceId:spec.id,classId:spec.cls,weapon:'default',skillId:spec.id});root=actor.object;mixer=actor.mixer;}
+  else {loaded=await loader.load(`model/enemy/model_en_${spec.id}.muast`,{kind:'enemy'});root=loaded.scene;mixer=new THREE.AnimationMixer(root);}
+  applyAuthoredMaterials(root,THREE,4);
+  const group=new THREE.Group();scene.add(group);group.add(root);
+  group.scale.x=spec.flip===false?1:-1;
+  let current=null;
+  const clips=spec.player?actor.actionNames:loaded.animations.map(x=>x.name);
+  function select(name){
+    if(spec.player){actor.play(name,{fade:0,loop:false});actor.seek(0);current=mixer._actions.find(x=>x.getClip().name===name&&x.isScheduled())||mixer._actions.find(x=>x.getClip().name===name);}
+    else {mixer.stopAllAction();current=mixer.clipAction(loaded.animations.find(x=>x.name===name));current.reset().setLoop(THREE.LoopOnce,1);current.clampWhenFinished=true;current.play();mixer.update(0);}
+    return current?.getClip().duration||1;
+  }
+  function seek(time){if(actor)actor.seek(time);else {current.time=time;current.paused=true;mixer.update(0);}root.updateMatrixWorld(true);}
+  select('idle');seek(0);
+  const b=posedBounds(THREE,root).clone();const height=b.max.y-b.min.y;
+  const sx=(b.min.x+b.max.x)/2, floor=b.min.y;
+  const bodyHeight=spec.key==='kanna'?180:spec.key==='raine'?200:224,unitPerPixel=height/bodyHeight;
+  group.position.x=-sx;
+  group.position.y=-floor;
+  const anchorX=W/2,anchorY=H-24;
+  const camera=new THREE.OrthographicCamera(-anchorX*unitPerPixel,(W-anchorX)*unitPerPixel,anchorY*unitPerPixel,-(H-anchorY)*unitPerPixel,.001,10000);
+  camera.position.set(0,0,Math.max(10,height*10)); camera.lookAt(0,0,0);
+  const sheet=document.createElement('canvas');sheet.width=W*N;sheet.height=H*5;const ctx=sheet.getContext('2d');
+  const states=spec.player?{idle:'idle',run:'battle_run',attack:'attack',hit:'damage',skill:clips.includes('class_skill_1')?'class_skill_1':'attack'}:{idle:'idle',run:'idle',attack:'skill_0',hit:'damage',skill:'skill_1'};
+  const animations={};
+  let row=0;
+  for(const [key,name] of Object.entries(states)){
+    const duration=select(name);animations[key]={row,frames:N,fps:N/Math.min(duration,2),duration};
+    for(let i=0;i<N;i++){
+      group.position.set(0,0,0);seek(duration*i/N);
+      const body=posedBounds(THREE,root,node=>{for(let p=node.parent;p;p=p.parent){if(/^(Loc_[LR]|Weapon_)/.test(p.name||''))return false;}return true;}).clone();
+      const feet=posedBounds(THREE,root,node=>/(^|_)(leg|foot)(_|$)/i.test(loader.resolveNodeName(node))).clone();
+      group.position.set(-(body.min.x+body.max.x)/2,-(spec.player&&!feet.isEmpty()?feet.min.y:body.min.y),0);
+      renderer.render(scene,camera);ctx.drawImage(renderer.domElement,i*W,row*H);
+    }
+    row++;
+  }
+  const result={src:`./assets/${spec.key}.png`,frameW:W,frameH:H,anchorX,anchorY,bodyHeight,facing:spec.player?1:-1,animations,clips,url:sheet.toDataURL('image/png')};
+  actor?actor.dispose():loader.disposeObject(root);mixer.stopAllAction();renderer.renderLists.dispose();
+  return result;
+};
+if(new URLSearchParams(location.search).has('auto')){
+const specs=[{key:'kirara',id:320002,cls:2,player:true},{key:'kanna',id:320501,cls:3,player:true},{key:'raine',id:320601,cls:0,player:true},{key:'sprout',id:10900},{key:'runner',id:10000},{key:'moth',id:10300},{key:'guard',id:11600},{key:'mage',id:10600},{key:'warden',id:13600},{key:'eclipse',id:8300}];
+const keys=new URLSearchParams(location.search).get('keys')?.split(',');
+for(const spec of specs){if(keys&&!keys.includes(spec.key))continue;document.title='Rendering '+spec.key;const data=await window.exportActor(spec);const res=await fetch('/save-sprite',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:spec.key,data})});if(!res.ok)throw new Error('Save failed');}
+document.title='Sprite export complete';
+}
+</script></body></html>

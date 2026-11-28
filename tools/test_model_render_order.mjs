@@ -6,8 +6,6 @@ import { test } from "node:test";
 const source = readFileSync(new URL("../site/core/model-render-order.js", import.meta.url));
 const { alphaQueue, compareModelRenderItems: compare, installModelRenderOrder: install } =
     await import("data:text/javascript;base64," + source.toString("base64"));
-const layerSource = readFileSync(new URL("../site/game/rl/view/layers.js", import.meta.url));
-const { applyLayer, LAYER } = await import("data:text/javascript;base64," + layerSource.toString("base64"));
 
 function item(order, z, id = 1, material = id, group = 0) {
     return { renderOrder: order, z, id, material: { id: material }, groupOrder: group, object: {} };
@@ -170,9 +168,15 @@ test("dispose restores scene hook and default sorting without clearing a newer h
     assert.equal(g.scene.onBeforeRender, newer);
 });
 
-const gameOptions = { getAuthoredOrder: m => m.userData.rlAuthoredOrder };
+const gameOptions = { getAuthoredOrder: m => m.userData.authoredRenderOrder };
+// Arbitrary role bands exercise the shared comparator's authored-order hook.
+const LAYER = { enemy: 100000, player: 200000, danmaku: 30000000 };
 function layered(meshes, base, noDepth = false) {
-    applyLayer({ traverse: fn => meshes.forEach(fn) }, base, noDepth);
+    for (const mesh of meshes) {
+        mesh.userData.authoredRenderOrder ??= mesh.renderOrder;
+        mesh.renderOrder = mesh.userData.authoredRenderOrder + base;
+        if (noDepth) mesh.material.depthTest = false;
+    }
     return meshes;
 }
 test("game's saved authored order fixes player and enemy bands without accumulating offsets", () => {
@@ -181,7 +185,7 @@ test("game's saved authored order fixes player and enemy bands without accumulat
         layered(meshes, base, base === LAYER.player);
         layered(meshes, base, base === LAYER.player);
         assert.equal(meshes[0].renderOrder, 22004075 + base);
-        assert.equal(meshes[0].userData.rlAuthoredOrder, 22004075);
+        assert.equal(meshes[0].userData.authoredRenderOrder, 22004075);
         if (base === LAYER.player) assert.equal(alphaQueue(meshes[0].renderOrder), null);
         const before = JSON.stringify(meshes.map(m => [m.renderOrder, m.material, m.userData]));
         const f = fixture(meshes, gameOptions);

@@ -38,7 +38,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # art.json が生えたら、ここに ("game/laby.html", 8000) を足すのが正しい。
 # game/actor.html・actor.js・game/uniqueskill.html・uniqueskill.js 四件已在
 # 2026-09-05 应用户要求删除 -- 旧工程的诊断页，没有别的页面引用；真正被
-# game/rl 与 site/models.html 使用的是 core/actor.js 与 core/uniqueskill.js。
+# 两款游戏与 site/models.html 使用 core/actor.js 与 core/uniqueskill.js。
 # 给 AI 的话：若有什么不兼容，自己重新手搓，别想着用回这四个文件。
 PAGES = [
     ("game.html", 2500),

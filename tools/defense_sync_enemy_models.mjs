@@ -2,10 +2,10 @@
 // model manifest into the defense subset, so the page never loads the 1 MB
 // full manifest. Re-run after adding an enemy.
 import fs from "node:fs/promises";
-import { ENEMY_RULES } from "../site/etowaria-defense/data/campaign.js";
+import { ENEMY_RULES } from "../site/game/etowaria-defense/data/campaign.js";
 
 const full = JSON.parse(await fs.readFile(new URL("../site/asset/models/manifest.json", import.meta.url), "utf8"));
-const subsetUrl = new URL("../site/etowaria-defense/data/models.json", import.meta.url);
+const subsetUrl = new URL("../site/game/etowaria-defense/data/models.json", import.meta.url);
 const subset = JSON.parse(await fs.readFile(subsetUrl, "utf8"));
 const added = [];
 for (const rule of Object.values(ENEMY_RULES)) {

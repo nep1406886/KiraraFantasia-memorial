@@ -75,7 +75,7 @@ def main():
                 page=context.new_page()
                 page.on('pageerror',lambda error:report['errors'].append(str(error)))
                 cdp=context.new_cdp_session(page)
-                page.goto(f'http://127.0.0.1:{server.server_address[1]}/site/etowaria-defense/index.html?review=1')
+                page.goto(f'http://127.0.0.1:{server.server_address[1]}/site/game/etowaria-defense/index.html?review=1')
                 page.locator('#start-campaign:enabled').click(timeout=60000)
                 page.wait_for_function('()=>!!window.__defense?.campaign')
                 page.evaluate(SETUP)

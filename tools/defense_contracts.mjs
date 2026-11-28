@@ -5,11 +5,11 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as THREE from "../site/vendor/three/three.module.min.js";
-import { createEnemyMotion } from "../site/etowaria-defense/render/enemy-motion.js";
+import { createEnemyMotion } from "../site/core/enemy-motion.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SITE = path.join(ROOT, "site");
-const APP = path.join(SITE, "etowaria-defense");
+const APP = path.join(SITE, "game/etowaria-defense");
 const read = async file => JSON.parse(await fs.readFile(file, "utf8"));
 const catalogue = await read(path.join(APP, "data/units.json"));
 for (const unit of catalogue.units) {
@@ -26,10 +26,12 @@ function check(name, fn) {
     results.push({ name, passed: true });
 }
 
-check("167 unique exact card identities", () => {
-    assert.equal(catalogue.units.length, 167);
-    assert.equal(new Set(catalogue.units.map(unit => unit.cardId)).size, 167);
-    assert.equal(new Set(catalogue.units.map(unit => unit.id)).size, 167);
+check("complete catalogue preserves unique exact card identities", () => {
+    assert.equal(catalogue.units.length, 685);
+    assert.equal(new Set(catalogue.units.map(unit => unit.cardId)).size, catalogue.units.length);
+    assert.equal(new Set(catalogue.units.map(unit => unit.id)).size, catalogue.units.length);
+    assert.equal(new Set(catalogue.units.map(unit => unit.characterName)).size, 246);
+    assert.equal(catalogue.units.reduce((sum, unit) => sum + 1 + Number(!!unit.forms.evolved), 0), 1281);
 });
 
 const golden = {
@@ -74,7 +76,7 @@ for (const [name, size] of [["CommonWindow", [64, 64]], ["CommonButton", [70, 70
 // The module's browser-only loader checks window.location at import time; no
 // renderer, fetch, canvas, audio or fake browser interaction runs in this test.
 globalThis.window = { location: { protocol: "http:" } };
-const { NativeEffects } = await import("../site/etowaria-defense/render/native-effects.js");
+const { NativeEffects } = await import("../site/game/etowaria-defense/render/native-effects.js");
 const effects = new NativeEffects({ THREE, native, playback }, null);
 check("all playable cards resolve native effects", () => {
     for (const id of catalogue.units.map(unit => unit.id)) {

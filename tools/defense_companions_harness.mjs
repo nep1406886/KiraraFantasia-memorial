@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
-import { Battle } from '../site/etowaria-defense/sim/battle.js';
-import { LEVELS, UNIT_RULES, TICK, DECK_ORDER } from '../site/etowaria-defense/data/campaign.js';
-import { COMPANIONS } from '../site/etowaria-defense/data/companions.js';
+import { Battle } from '../site/game/etowaria-defense/sim/battle.js';
+import { LEVELS, UNIT_RULES, TICK, DECK_ORDER } from '../site/game/etowaria-defense/data/campaign.js';
+import { COMPANIONS } from '../site/game/etowaria-defense/data/companions.js';
 
 const fixture = { ...LEVELS[0], rows:3, cols:9, startResource:1000,
     spawns:[{at:1000,row:0,type:'E01',wave:1}] };
 let checks=0;
 const test=(name,run)=>{run();checks++;console.log('PASS '+name);};
 test('five facilities have different captured original art and source records',()=>{
-    const base=new URL('../site/etowaria-defense/assets/items/',import.meta.url);
+    const base=new URL('../site/game/etowaria-defense/assets/items/',import.meta.url);
     const sources=JSON.parse(fs.readFileSync(new URL('sources.json',base)));
     const hashes=['F01','F11','F13','F10','F12'].map(id=>{
         assert(sources[id]?.length); const png=fs.readFileSync(new URL(id+'.png',base));

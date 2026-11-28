@@ -5,6 +5,7 @@ economic viability is covered separately by defense_battle_contracts.mjs.
 """
 import functools
 import json
+import os
 import threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -36,7 +37,7 @@ SETUP = r"""async () => {
 
 POOL = r"""async () => {
     const v=__defense.campaign.view,T=v.stage.THREE;
-    const {NativeEffects}=await import('/site/etowaria-defense/render/native-effects.js');
+    const {NativeEffects}=await import('/site/game/etowaria-defense/render/native-effects.js');
     const scene=new T.Scene(),fx=new NativeEffects(v.stage.assets,scene);
     const unit=__defense.campaign.catalogue.units.find(u=>u.id==='U93');
     const name=fx.actionPlan(unit,'attack').events.find(e=>/Projectile/.test(e.kind)).effect;
@@ -68,7 +69,7 @@ def main():
                 browser=pw.chromium.launch(channel='msedge', args=['--use-gl=angle','--enable-unsafe-swiftshader'])
                 page=browser.new_page(viewport={'width':1440,'height':900})
                 page.on('pageerror', lambda error: report['errors'].append(error.stack or str(error)))
-                page.goto(f'http://127.0.0.1:{server.server_address[1]}/site/etowaria-defense/index.html?review=1')
+                page.goto(os.environ.get('DEFENSE_TEST_URL', f'http://127.0.0.1:{server.server_address[1]}/site/game/etowaria-defense/index.html?review=1'))
                 page.locator('#start-campaign:enabled').wait_for(timeout=60000)
                 page.locator('#start-campaign').click()
                 page.wait_for_function('()=>!!window.__defense?.campaign',timeout=30000)

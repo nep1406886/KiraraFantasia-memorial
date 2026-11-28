@@ -28,7 +28,7 @@ def main():
   for start in range(96,168,8):
    page=browser.new_page(viewport={'width':1440,'height':900})
    page.on('pageerror',lambda error:report['errors'].append(str(error)))
-   page.goto('http://127.0.0.1:8643/site/etowaria-defense/index.html?review=1')
+   page.goto('http://127.0.0.1:8643/site/game/etowaria-defense/index.html?review=1')
    page.locator('#start-campaign:enabled').wait_for(timeout=60000);page.locator('#start-campaign').click()
    page.wait_for_function('()=>!!window.__defense?.campaign')
    ids=['U'+str(i) for i in range(start,start+8)]

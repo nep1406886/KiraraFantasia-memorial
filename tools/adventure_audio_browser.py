@@ -10,7 +10,6 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 from serve import NoCacheHandler, Server
-from rl_floor_loot_browser import ready
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / '.codex-tmp/adventure-audio'
@@ -63,20 +62,6 @@ MUSIC = r"""async () => {
     return {started,crossfade,retired,paused,silentSelection,resumed,ducked,muted,bounded,released,errors};
 }"""
 
-EVENT = r"""async kind => {
-    const a=await import('/site/core/audio.js'),k=kirafanRL,p=k.world.player;
-    a.unlock();a.setSeVolume(1);
-    const events={
-        dodge:{type:'dodge',unit:p},pickup:{type:'pickup',items:[{}],drop:null,x:0,y:0},
-        levelup:{type:'levelup',unit:p,level:2,healed:3},roomClear:{type:'roomClear'},
-        crit:{type:'hit',damage:7,crit:true,target:{kind:'enemy',x:0,y:0},attacker:{kind:'player',element:0}},
-        guard:{type:'hit',damage:4,hitFlag:-1,target:{kind:'enemy',x:0,y:0},attacker:{kind:'player',element:0}},
-        defeat:{type:'hit',damage:999,died:true,target:p,attacker:{kind:'enemy'}}};
-    const before=window.audioSources;k.world.events.push(events[kind]);k.step(1/60);
-    return window.audioSources-before;
-}"""
-
-
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     report = {'checks': [], 'errors': [], 'cues': {}}
@@ -114,26 +99,6 @@ def main():
                 for key, value in report['music'].items():
                     if key != 'errors': check('实际原曲播放：' + key, value)
                 check('原曲无播放失败', not report['music']['errors'])
-                game=browser.new_page(viewport={'width':1280,'height':840})
-                game.on('pageerror',lambda error:report['errors'].append(str(error)))
-                game.add_init_script('''window.requestAnimationFrame=()=>0;window.cancelAnimationFrame=()=>{};
-                    localStorage.setItem('kirafan-rl:meta',JSON.stringify({prologueSeen:true,tutorialSeen:true}));
-                    window.audioSources=0;
-                    class LoggedAudio extends AudioContext {
-                        createOscillator(){window.audioSources++;return super.createOscillator();}
-                        createBufferSource(){window.audioSources++;return super.createBufferSource();}
-                    }window.AudioContext=LoggedAudio;''')
-                game.goto(f'http://127.0.0.1:{server.server_address[1]}/site/game/roguelike.html?seed=14')
-                game.locator('#roster-start').click(timeout=60000);ready(game)
-                game.wait_for_function('()=>!kirafanRL.world.frozen',polling=100,timeout=20000)
-                game.locator('.hud-pause').click()
-                muted=game.evaluate('''async()=>{const a=await import('/site/core/audio.js');
-                    a.unlock();a.setSeVolume(1);const before=audioSources;a.se('hit');return before===audioSources;}''')
-                check('实际暂停菜单阻止战斗音效',muted)
-                game.locator('#menu-resume').click()
-                for cue in ['dodge','pickup','levelup','roomClear','crit','guard','defeat']:
-                    game.wait_for_timeout(80)
-                    check('真实事件管线触发声音：'+cue,game.evaluate(EVENT,cue)>0)
                 browser.close()
         except Exception as error:
             report['errors'].append(repr(error))

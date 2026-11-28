@@ -2,8 +2,8 @@
 // measured through Battle at 60 Hz; targets have large HP to avoid overkill bias.
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
-import {Battle} from '../site/etowaria-defense/sim/battle.js';
-import {LEVELS,UNIT_RULES,TICK} from '../site/etowaria-defense/data/campaign.js';
+import {Battle} from '../site/game/etowaria-defense/sim/battle.js';
+import {LEVELS,UNIT_RULES,TICK} from '../site/game/etowaria-defense/data/campaign.js';
 
 const cards=Object.values(UNIT_RULES).filter(r=>r.id.startsWith('U'));
 const level={...LEVELS[0],rows:3,cols:9,startResource:1500,

@@ -1,7 +1,7 @@
 // Model loading for the fan-game layer.
 //
-// Lifted out of models.js so the four games can share one loader without
-// four of them editing that file. The material rules below are not
+// Shared by the games and model tooling without editing models.js.
+// The material rules below are not
 // guesses -- they are what the original engine's Unity material floats
 // say, and getting them wrong produces the dark seams and vanishing
 // face parts that models.js spent several commits chasing down. Keep
@@ -45,7 +45,7 @@ let installed = null;
 // read the manifest or any .glb.gz next to the page. Worth detecting up front
 // so games can show a useful hint instead of a stack trace.
 export const IS_LOCAL_FILE = window.location.protocol === "file:";
-export const LOCAL_FILE_HINT = "本地直接打开页面时浏览器禁止读取同目录文件。请在项目目录运行 python -m http.server 8642 后访问 http://localhost:8642/game.html";
+export const LOCAL_FILE_HINT = "本地直接打开页面时浏览器禁止读取同目录文件。请在项目目录运行 python -m http.server 8642 后访问 http://localhost:8642/，从首页进入游戏。";
 
 // Prefer the vendored copies so the games keep working where the CDN is
 // unreachable.

@@ -20,15 +20,8 @@
 import * as loader from "./loader.js";
 import { textureState, textureProperty, ownTexture, createUvWriter, applyTextureState } from "./usmaterial.js";
 
-// Resolved against this module's own URL, not the document's.
-//
-// fetch() resolves a relative path against the *document* base, so the bare
-// "../asset/..." these used to be only worked from a page one directory deep
-// (game/roguelike.html -> <root>/asset/...; the old game/uniqueskill.html
-// harness that motivated this was deleted 2026-09-05).  models.html sits at
-// the repo root, where the same string points above the root and 404s.  Going
-// through import.meta.url gives <root>/asset/... from any page, so the game
-// pages resolve to exactly what they resolved to before.
+// Resolve assets against this module so the model viewer and nested game
+// pages use the same site root, including a GitHub Pages project prefix.
 const TIMELINE_ROOT = new URL("../asset/uniqueskill/timeline/", import.meta.url).href;
 const SCENE_ROOT = new URL("../asset/uniqueskill/scene/", import.meta.url).href;
 
