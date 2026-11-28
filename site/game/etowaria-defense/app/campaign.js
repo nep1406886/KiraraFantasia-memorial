@@ -1885,6 +1885,7 @@ export class Campaign {
     dispose() {
         if (this.disposed) { return; }
         this.disposed = true; this.releaseBattle();
+        this.loadout.dispose();
         clearTimeout(this.noticeTimer);
         clearTimeout(this.milestoneTimer);
         window.removeEventListener("resize", this.onResize);

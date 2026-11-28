@@ -10,7 +10,12 @@ export class LoadoutState {
     choose(id) {
         if (!allowed.has(id)) return false;
         const current = this.deck.indexOf(id);
-        if (current >= 0) { this.remove(current); return true; }
+        if (current >= 0) {
+            const target = this.slot;
+            this.cancel();
+            if (target === null || target >= this.deck.length || target === current) return false;
+            return this.swap(current, target);
+        }
         if (this.slot !== null && this.slot < this.deck.length) this.deck[this.slot] = id;
         else if (this.deck.length < DECK_SIZE) this.deck.push(id);
         else { this.pending = this.pending === id ? null : id; return false; }
@@ -18,13 +23,22 @@ export class LoadoutState {
     }
     selectSlot(index) {
         if (!Number.isInteger(index) || index < 0 || index >= DECK_SIZE) return false;
+        index = Math.min(index, this.deck.length);
         if (this.pending) {
             if (index > this.deck.length) return false;
             this.deck[index] = this.pending; this.cancel(); return true;
         }
         this.slot = this.slot === index ? null : index; return false;
     }
-    remove(index) { this.deck.splice(index, 1); this.cancel(); }
+    remove(index) {
+        if (!Number.isInteger(index) || index < 0 || index >= this.deck.length) return false;
+        this.deck.splice(index, 1); this.cancel(); return true;
+    }
+    swap(from, to) {
+        if (![from, to].every(index => Number.isInteger(index) && index >= 0 && index < this.deck.length) || from === to) return false;
+        [this.deck[from], this.deck[to]] = [this.deck[to], this.deck[from]];
+        this.cancel(); return true;
+    }
     cancel() { this.pending = null; this.slot = null; }
     use(deck) { this.deck = cleanDeck(deck); this.cancel(); }
 }

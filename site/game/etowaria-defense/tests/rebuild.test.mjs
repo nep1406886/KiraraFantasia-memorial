@@ -35,8 +35,35 @@ test('full party replacement is atomic, ordered, cancellable and never duplicate
     assert.equal(state.deck.length, 8); assert.equal(state.deck[3], id);
     assert.deepEqual(state.deck.slice(0, 3), STANDARD_DECK.slice(0, 3));
     state.selectSlot(1); state.choose(extras[1].id); assert.equal(state.deck[1], extras[1].id);
-    state.choose(id); assert.equal(state.deck.length, 7); assert.equal(new Set(state.deck).size, 7);
+    const full = [...state.deck];
+    assert.equal(state.choose(id), false); assert.deepEqual(state.deck, full, 'clicking an enrolled card must not remove it');
+    state.remove(3); assert.equal(state.deck.length, 7); assert.equal(new Set(state.deck).size, 7);
     assert.equal(state.choose('G01'), false); assert.equal(state.selectSlot(99), false);
+});
+
+test('editing an enrolled card swaps positions without changing party membership', () => {
+    const state = new LoadoutState(STANDARD_DECK);
+    state.selectSlot(1); assert.equal(state.choose(STANDARD_DECK[5]), true);
+    assert.equal(state.deck[1], STANDARD_DECK[5]); assert.equal(state.deck[5], STANDARD_DECK[1]);
+    assert.deepEqual([...state.deck].sort(), [...STANDARD_DECK].sort());
+    assert.equal(state.slot, null); assert.equal(state.pending, null);
+    assert.equal(state.swap(1, 5), true); assert.deepEqual(state.deck, STANDARD_DECK);
+    for (const index of [-1, 8, 1.5, NaN]) {
+        assert.equal(state.swap(0, index), false); assert.equal(state.remove(index), false);
+    }
+    assert.deepEqual(state.deck, STANDARD_DECK);
+    state.selectSlot(3); assert.equal(state.choose(STANDARD_DECK[3]), false);
+    assert.deepEqual(state.deck, STANDARD_DECK); assert.equal(state.slot, null);
+});
+
+test('empty positions append without holes and cancelled candidates do not mutate a deck', () => {
+    const state = new LoadoutState(['F01']);
+    state.selectSlot(7); assert.equal(state.slot, 1);
+    state.choose('U01'); assert.deepEqual(state.deck, ['F01', 'U01']);
+    state.use(STANDARD_DECK); const id = extras[0].id;
+    state.choose(id); state.choose(id); assert.equal(state.pending, null);
+    assert.deepEqual(state.deck, STANDARD_DECK);
+    state.choose(id); state.cancel(); assert.deepEqual(state.deck, STANDARD_DECK);
 });
 
 test('filters cover low rarity, multiple keywords, attributes and favorites', () => {
