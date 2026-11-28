@@ -34,7 +34,10 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
+      - name: Run Astra contracts
+        working-directory: site/game/astra
+        run: npm test
       - name: Run defense contracts
         working-directory: site/etowaria-defense
         run: npm test

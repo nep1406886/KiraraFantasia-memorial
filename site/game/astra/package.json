@@ -1,0 +1,1 @@
+{"name":"astra","private":true,"type":"module","scripts":{"start":"node ../../../tools/astra_server.mjs","test":"node --test --test-isolation=none tests/combat.test.mjs tests/enemy-ai.test.mjs tests/world.test.mjs tests/catalog.test.mjs tests/modelstage.test.mjs tests/native-vfx.test.mjs tests/classes.test.mjs tests/castle.test.mjs"}}

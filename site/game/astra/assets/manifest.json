@@ -1,0 +1,509 @@
+{
+  "kirara": {
+    "src": "./assets/kirara.webp",
+    "frameW": 384,
+    "frameH": 320,
+    "anchorX": 192,
+    "anchorY": 296,
+    "bodyHeight": 224,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 4,
+        "duration": 2
+      },
+      "run": {
+        "row": 1,
+        "frames": 8,
+        "fps": 11.999999642372142,
+        "duration": 0.6666666865348816
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 8,
+        "duration": 1
+      },
+      "hit": {
+        "row": 3,
+        "frames": 8,
+        "fps": 14.999999217689078,
+        "duration": 0.5333333611488342
+      },
+      "skill": {
+        "row": 4,
+        "frames": 8,
+        "fps": 5.853657991952851,
+        "duration": 1.3666667938232422
+      }
+    },
+    "clips": [
+      "room_idle_L",
+      "battle_run",
+      "damage",
+      "kirarajump_0",
+      "win_st_0",
+      "idle",
+      "attack",
+      "class_skill_1",
+      "class_skill_2",
+      "class_skill_3",
+      "skill",
+      "chara_skill_1"
+    ],
+    "facing": 1
+  },
+  "kanna": {
+    "src": "./assets/kanna.webp",
+    "frameW": 384,
+    "frameH": 320,
+    "anchorX": 192,
+    "anchorY": 296,
+    "bodyHeight": 180,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 4,
+        "duration": 2
+      },
+      "run": {
+        "row": 1,
+        "frames": 8,
+        "fps": 11.999999642372142,
+        "duration": 0.6666666865348816
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 9.230768511281267,
+        "duration": 0.8666667342185974
+      },
+      "hit": {
+        "row": 3,
+        "frames": 8,
+        "fps": 14.999999217689078,
+        "duration": 0.5333333611488342
+      },
+      "skill": {
+        "row": 4,
+        "frames": 8,
+        "fps": 4,
+        "duration": 2.5333335399627686
+      }
+    },
+    "clips": [
+      "room_idle_L",
+      "battle_run",
+      "damage",
+      "kirarajump_0",
+      "win_st_0",
+      "idle",
+      "attack",
+      "class_skill_1",
+      "class_skill_2",
+      "class_skill_3",
+      "skill"
+    ],
+    "facing": 1
+  },
+  "raine": {
+    "src": "./assets/raine.webp",
+    "frameW": 384,
+    "frameH": 320,
+    "anchorX": 192,
+    "anchorY": 296,
+    "bodyHeight": 200,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 4,
+        "duration": 2
+      },
+      "run": {
+        "row": 1,
+        "frames": 8,
+        "fps": 11.999999642372142,
+        "duration": 0.6666666865348816
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 8,
+        "duration": 1
+      },
+      "hit": {
+        "row": 3,
+        "frames": 8,
+        "fps": 14.999999217689078,
+        "duration": 0.5333333611488342
+      },
+      "skill": {
+        "row": 4,
+        "frames": 8,
+        "fps": 4,
+        "duration": 2
+      }
+    },
+    "clips": [
+      "room_idle_L",
+      "battle_run",
+      "damage",
+      "kirarajump_0",
+      "win_st_0",
+      "idle",
+      "attack",
+      "class_skill_1",
+      "class_skill_2",
+      "class_skill_3",
+      "skill"
+    ],
+    "facing": 1
+  },
+  "sprout": {
+    "src": "./assets/sprout.webp",
+    "frameW": 384,
+    "frameH": 320,
+    "anchorX": 192,
+    "anchorY": 296,
+    "bodyHeight": 224,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 5.3333329094781154,
+        "duration": 1.5000001192092896
+      },
+      "run": {
+        "row": 1,
+        "frames": 8,
+        "fps": 5.3333329094781154,
+        "duration": 1.5000001192092896
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 5.853657991952851,
+        "duration": 1.3666667938232422
+      },
+      "hit": {
+        "row": 3,
+        "frames": 8,
+        "fps": 9.59999954223635,
+        "duration": 0.8333333730697632
+      },
+      "skill": {
+        "row": 4,
+        "frames": 8,
+        "fps": 4.528301621977244,
+        "duration": 1.7666667699813843
+      }
+    },
+    "clips": [
+      "skill_0",
+      "dead",
+      "abnormal",
+      "idle",
+      "damage",
+      "skill_1"
+    ],
+    "facing": -1
+  },
+  "runner": {
+    "src": "./assets/runner.webp",
+    "frameW": 384,
+    "frameH": 320,
+    "anchorX": 192,
+    "anchorY": 296,
+    "bodyHeight": 224,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 4,
+        "duration": 2
+      },
+      "run": {
+        "row": 1,
+        "frames": 8,
+        "fps": 4,
+        "duration": 2
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 6.315788958541616,
+        "duration": 1.2666667699813843
+      },
+      "hit": {
+        "row": 3,
+        "frames": 8,
+        "fps": 9.999999105930408,
+        "duration": 0.8000000715255737
+      },
+      "skill": {
+        "row": 4,
+        "frames": 8,
+        "fps": 4.528301621977244,
+        "duration": 1.7666667699813843
+      }
+    },
+    "clips": [
+      "damage",
+      "abnormal",
+      "skill_0",
+      "skill_1",
+      "idle",
+      "dead"
+    ],
+    "facing": -1
+  },
+  "moth": {
+    "src": "./assets/moth.webp",
+    "frameW": 384,
+    "frameH": 320,
+    "anchorX": 192,
+    "anchorY": 296,
+    "bodyHeight": 224,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 6.666666401757145,
+        "duration": 1.2000000476837158
+      },
+      "run": {
+        "row": 1,
+        "frames": 8,
+        "fps": 6.666666401757145,
+        "duration": 1.2000000476837158
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 6.857142390037101,
+        "duration": 1.1666667461395264
+      },
+      "hit": {
+        "row": 3,
+        "frames": 8,
+        "fps": 13.33333280351429,
+        "duration": 0.6000000238418579
+      },
+      "skill": {
+        "row": 4,
+        "frames": 8,
+        "fps": 5.581395101263574,
+        "duration": 1.433333396911621
+      }
+    },
+    "clips": [
+      "abnormal",
+      "damage",
+      "idle",
+      "skill_1",
+      "dead",
+      "skill_0"
+    ],
+    "facing": -1
+  },
+  "guard": {
+    "src": "./assets/guard.webp",
+    "frameW": 384,
+    "frameH": 320,
+    "anchorX": 192,
+    "anchorY": 296,
+    "bodyHeight": 224,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 4,
+        "duration": 2.133333444595337
+      },
+      "run": {
+        "row": 1,
+        "frames": 8,
+        "fps": 4,
+        "duration": 2.133333444595337
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 4,
+        "duration": 2.066666841506958
+      },
+      "hit": {
+        "row": 3,
+        "frames": 8,
+        "fps": 5.4545453363213685,
+        "duration": 1.4666666984558105
+      },
+      "skill": {
+        "row": 4,
+        "frames": 8,
+        "fps": 4.2857139937731885,
+        "duration": 1.8666667938232422
+      }
+    },
+    "clips": [
+      "skill_0",
+      "abnormal",
+      "damage",
+      "skill_1",
+      "idle",
+      "dead"
+    ],
+    "facing": -1
+  },
+  "mage": {
+    "src": "./assets/mage.webp",
+    "frameW": 384,
+    "frameH": 320,
+    "anchorX": 192,
+    "anchorY": 296,
+    "bodyHeight": 224,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 4,
+        "duration": 2
+      },
+      "run": {
+        "row": 1,
+        "frames": 8,
+        "fps": 4,
+        "duration": 2
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 5.714285325030918,
+        "duration": 1.4000000953674316
+      },
+      "hit": {
+        "row": 3,
+        "frames": 8,
+        "fps": 9.999999105930408,
+        "duration": 0.8000000715255737
+      },
+      "skill": {
+        "row": 4,
+        "frames": 8,
+        "fps": 5.3333329094781154,
+        "duration": 1.5000001192092896
+      }
+    },
+    "clips": [
+      "skill_1",
+      "abnormal",
+      "skill_0",
+      "damage",
+      "idle",
+      "dead"
+    ],
+    "facing": -1
+  },
+  "warden": {
+    "src": "./assets/warden.webp",
+    "frameW": 384,
+    "frameH": 320,
+    "anchorX": 192,
+    "anchorY": 296,
+    "bodyHeight": 224,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 4.0677962978487106,
+        "duration": 1.9666668176651
+      },
+      "run": {
+        "row": 1,
+        "frames": 8,
+        "fps": 4.0677962978487106,
+        "duration": 1.9666668176651
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 4.615384255640634,
+        "duration": 1.7333334684371948
+      },
+      "hit": {
+        "row": 3,
+        "frames": 8,
+        "fps": 10.909090672642737,
+        "duration": 0.7333333492279053
+      },
+      "skill": {
+        "row": 4,
+        "frames": 8,
+        "fps": 4.999999552965204,
+        "duration": 1.6000001430511475
+      }
+    },
+    "clips": [
+      "abnormal",
+      "dead",
+      "skill_0",
+      "damage",
+      "skill_1",
+      "idle"
+    ],
+    "facing": -1
+  },
+  "eclipse": {
+    "src": "./assets/eclipse.webp",
+    "frameW": 384,
+    "frameH": 320,
+    "anchorX": 192,
+    "anchorY": 296,
+    "bodyHeight": 224,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 4,
+        "duration": 2.133333444595337
+      },
+      "run": {
+        "row": 1,
+        "frames": 8,
+        "fps": 4,
+        "duration": 2.133333444595337
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 4,
+        "duration": 2.200000047683716
+      },
+      "hit": {
+        "row": 3,
+        "frames": 8,
+        "fps": 5.999999821186071,
+        "duration": 1.3333333730697632
+      },
+      "skill": {
+        "row": 4,
+        "frames": 8,
+        "fps": 4,
+        "duration": 2.200000047683716
+      }
+    },
+    "clips": [
+      "charge_skill",
+      "dead",
+      "abnormal",
+      "damage",
+      "skill_1",
+      "skill_0",
+      "idle"
+    ],
+    "facing": -1
+  }
+}

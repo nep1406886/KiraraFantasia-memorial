@@ -1,0 +1,402 @@
+{
+  "1011_0-flag1": {
+    "width": 648,
+    "height": 552,
+    "worldWidth": 0.6301610197412834,
+    "worldHeight": 0.5347870010506368,
+    "source": "asset/img/rl/mapkit/1011_0/flag1.glb.gz",
+    "texture": "QuestMapObj_0_icon01.webp"
+  },
+  "1011_0-flowerBed": {
+    "width": 648,
+    "height": 548,
+    "worldWidth": 0.4642524087436442,
+    "worldHeight": 0.3917020695357012,
+    "source": "asset/img/rl/mapkit/1011_0/flowerBed.glb.gz",
+    "texture": "QuestMapObj_0_icon01.webp"
+  },
+  "1011_0-gate_pillerL": {
+    "width": 360,
+    "height": 648,
+    "worldWidth": 0.3431243896484375,
+    "worldHeight": 0.6243842020630836,
+    "source": "asset/img/rl/mapkit/1011_0/gate_pillerL.glb.gz",
+    "texture": "QuestMapObj_0_icon01.webp"
+  },
+  "1011_0-gate_pillerR": {
+    "width": 373,
+    "height": 648,
+    "worldWidth": 0.38464874029159546,
+    "worldHeight": 0.6755897700786591,
+    "source": "asset/img/rl/mapkit/1011_0/gate_pillerR.glb.gz",
+    "texture": "QuestMapObj_0_icon01.webp"
+  },
+  "1011_0-gate_roof": {
+    "width": 648,
+    "height": 415,
+    "worldWidth": 0.982639110277168,
+    "worldHeight": 0.6241818759700248,
+    "source": "asset/img/rl/mapkit/1011_0/gate_roof.glb.gz",
+    "texture": "QuestMapObj_0_icon01.webp"
+  },
+  "1011_0-houseB_roof": {
+    "width": 648,
+    "height": 550,
+    "worldWidth": 0.926992803812027,
+    "worldHeight": 0.7847355455160141,
+    "source": "asset/img/rl/mapkit/1011_0/houseB_roof.glb.gz",
+    "texture": "QuestMapObj_0_icon01.webp"
+  },
+  "1011_0-houseB_wall": {
+    "width": 407,
+    "height": 648,
+    "worldWidth": 0.9371240139007568,
+    "worldHeight": 1.503755584359169,
+    "source": "asset/img/rl/mapkit/1011_0/houseB_wall.glb.gz",
+    "texture": "QuestMapObj_0_icon01.webp"
+  },
+  "1011_0-tree": {
+    "width": 323,
+    "height": 648,
+    "worldWidth": 0.5621556552291376,
+    "worldHeight": 1.1433804000372334,
+    "source": "asset/img/rl/mapkit/1011_0/tree.glb.gz",
+    "texture": "QuestMapObj_0_icon01.webp"
+  },
+  "1011_1-flower1": {
+    "width": 648,
+    "height": 515,
+    "worldWidth": 0.1397106945514679,
+    "worldHeight": 0.11065612733364105,
+    "source": "asset/img/rl/mapkit/1011_1/flower1.glb.gz",
+    "texture": "QuestMapObj_1_icon01.webp"
+  },
+  "1011_1-flower2": {
+    "width": 648,
+    "height": 564,
+    "worldWidth": 0.18617796897888184,
+    "worldHeight": 0.1616899073123932,
+    "source": "asset/img/rl/mapkit/1011_1/flower2.glb.gz",
+    "texture": "QuestMapObj_1_icon01.webp"
+  },
+  "1011_1-flower3": {
+    "width": 648,
+    "height": 449,
+    "worldWidth": 0.15416686236858368,
+    "worldHeight": 0.10606010258197784,
+    "source": "asset/img/rl/mapkit/1011_1/flower3.glb.gz",
+    "texture": "QuestMapObj_1_icon01.webp"
+  },
+  "1011_1-flower4": {
+    "width": 648,
+    "height": 449,
+    "worldWidth": 0.1413739025592804,
+    "worldHeight": 0.09737304598093033,
+    "source": "asset/img/rl/mapkit/1011_1/flower4.glb.gz",
+    "texture": "QuestMapObj_1_icon01.webp"
+  },
+  "1011_1-grassA": {
+    "width": 648,
+    "height": 637,
+    "worldWidth": 0.20401977747678757,
+    "worldHeight": 0.20030150189995766,
+    "source": "asset/img/rl/mapkit/1011_1/grassA.glb.gz",
+    "texture": "QuestMapObj_1_icon01.webp"
+  },
+  "1011_1-grassB": {
+    "width": 633,
+    "height": 648,
+    "worldWidth": 0.20419569837274648,
+    "worldHeight": 0.20914616858190763,
+    "source": "asset/img/rl/mapkit/1011_1/grassB.glb.gz",
+    "texture": "QuestMapObj_1_icon01.webp"
+  },
+  "1011_1-grassC1": {
+    "width": 648,
+    "height": 576,
+    "worldWidth": 0.1856882131739469,
+    "worldHeight": 0.1646718786224077,
+    "source": "asset/img/rl/mapkit/1011_1/grassC1.glb.gz",
+    "texture": "QuestMapObj_1_icon01.webp"
+  },
+  "1011_1-sign_bar": {
+    "width": 106,
+    "height": 648,
+    "worldWidth": 0.20684508979320526,
+    "worldHeight": 1.3509957864880562,
+    "source": "asset/img/rl/mapkit/1011_1/sign_bar.glb.gz",
+    "texture": "QuestMapObj_1_icon01.webp"
+  },
+  "1011_1-sign_planeA1": {
+    "width": 555,
+    "height": 648,
+    "worldWidth": 0.34705085394791635,
+    "worldHeight": 0.4064073686510223,
+    "source": "asset/img/rl/mapkit/1011_1/sign_planeA1.glb.gz",
+    "texture": "QuestMapObj_1_icon01.webp"
+  },
+  "1011_2-rock1": {
+    "width": 648,
+    "height": 541,
+    "worldWidth": 0.3479425013065338,
+    "worldHeight": 0.2897542119026184,
+    "source": "asset/img/rl/mapkit/1011_2/rock1.glb.gz",
+    "texture": "QuestMapObj_2_icon01.webp"
+  },
+  "1011_2-rock2": {
+    "width": 648,
+    "height": 544,
+    "worldWidth": 0.3103012144565582,
+    "worldHeight": 0.25962015986442566,
+    "source": "asset/img/rl/mapkit/1011_2/rock2.glb.gz",
+    "texture": "QuestMapObj_2_icon01.webp"
+  },
+  "1011_2-stump": {
+    "width": 648,
+    "height": 400,
+    "worldWidth": 0.46740107238292694,
+    "worldHeight": 0.2861255258321762,
+    "source": "asset/img/rl/mapkit/1011_2/stump.glb.gz",
+    "texture": "QuestMapObj_2_icon01.webp"
+  },
+  "1011_2-treeA": {
+    "width": 549,
+    "height": 648,
+    "worldWidth": 1.680283784866333,
+    "worldHeight": 1.9896277519530365,
+    "source": "asset/img/rl/mapkit/1011_2/treeA.glb.gz",
+    "texture": "QuestMapObj_2_icon01.webp"
+  },
+  "1011_2-treeB": {
+    "width": 582,
+    "height": 648,
+    "worldWidth": 1.5447325779436487,
+    "worldHeight": 1.7247231900691986,
+    "source": "asset/img/rl/mapkit/1011_2/treeB.glb.gz",
+    "texture": "QuestMapObj_2_icon01.webp"
+  },
+  "1011_2-treeC": {
+    "width": 560,
+    "height": 648,
+    "worldWidth": 1.3728982210159302,
+    "worldHeight": 1.592580258846283,
+    "source": "asset/img/rl/mapkit/1011_2/treeC.glb.gz",
+    "texture": "QuestMapObj_2_icon01.webp"
+  },
+  "1011_3-fall": {
+    "width": 648,
+    "height": 305,
+    "worldWidth": 0.8356849491869375,
+    "worldHeight": 0.38738999329247714,
+    "source": "asset/img/rl/mapkit/1011_3/fall.glb.gz",
+    "texture": "QuestMapObj_3_icon01.webp"
+  },
+  "1011_3-wallL": {
+    "width": 648,
+    "height": 517,
+    "worldWidth": 2.206820249557495,
+    "worldHeight": 1.7536331713199615,
+    "source": "asset/img/rl/mapkit/1011_3/wallL.glb.gz",
+    "texture": "QuestMapObj_3_icon01.webp"
+  },
+  "1011_3-wallR": {
+    "width": 460,
+    "height": 648,
+    "worldWidth": 1.0825902614742517,
+    "worldHeight": 1.5344320386648178,
+    "source": "asset/img/rl/mapkit/1011_3/wallR.glb.gz",
+    "texture": "QuestMapObj_3_icon01.webp"
+  },
+  "1018_0-Build": {
+    "width": 648,
+    "height": 616,
+    "worldWidth": 1.018514633178711,
+    "worldHeight": 0.967567577958107,
+    "source": "asset/img/rl/mapkit/1018_0/Build.glb.gz",
+    "texture": "QuestMapObj_0_icon.webp"
+  },
+  "1018_0-Coral_A": {
+    "width": 648,
+    "height": 622,
+    "worldWidth": 0.2916123829782009,
+    "worldHeight": 0.279484860599041,
+    "source": "asset/img/rl/mapkit/1018_0/Coral_A.glb.gz",
+    "texture": "QuestMapObj_0_icon.webp"
+  },
+  "1018_0-Coral_B": {
+    "width": 622,
+    "height": 648,
+    "worldWidth": 0.3284822702407837,
+    "worldHeight": 0.34257734939455986,
+    "source": "asset/img/rl/mapkit/1018_0/Coral_B.glb.gz",
+    "texture": "QuestMapObj_0_icon.webp"
+  },
+  "1018_0-Coral_C": {
+    "width": 648,
+    "height": 593,
+    "worldWidth": 0.3557584211230278,
+    "worldHeight": 0.32503004372119904,
+    "source": "asset/img/rl/mapkit/1018_0/Coral_C.glb.gz",
+    "texture": "QuestMapObj_0_icon.webp"
+  },
+  "1018_0-Gate": {
+    "width": 648,
+    "height": 609,
+    "worldWidth": 1.0599830746650696,
+    "worldHeight": 0.9949431419372559,
+    "source": "asset/img/rl/mapkit/1018_0/Gate.glb.gz",
+    "texture": "QuestMapObj_0_icon.webp"
+  },
+  "1018_0-SeaShell": {
+    "width": 648,
+    "height": 631,
+    "worldWidth": 0.31537802517414093,
+    "worldHeight": 0.3069508224725723,
+    "source": "asset/img/rl/mapkit/1018_0/SeaShell.glb.gz",
+    "texture": "QuestMapObj_0_icon.webp"
+  },
+  "1018_1-SpiralShell": {
+    "width": 628,
+    "height": 648,
+    "worldWidth": 0.26984068751335144,
+    "worldHeight": 0.27882538735866547,
+    "source": "asset/img/rl/mapkit/1018_1/SpiralShell.glb.gz",
+    "texture": "QuestMapObj_1_icon.webp"
+  },
+  "1018_1-StarFish": {
+    "width": 648,
+    "height": 638,
+    "worldWidth": 0.3009960949420929,
+    "worldHeight": 0.29602324962615967,
+    "source": "asset/img/rl/mapkit/1018_1/StarFish.glb.gz",
+    "texture": "QuestMapObj_1_icon.webp"
+  },
+  "1018_1-Stone": {
+    "width": 648,
+    "height": 427,
+    "worldWidth": 0.31580664217472076,
+    "worldHeight": 0.2067147046327591,
+    "source": "asset/img/rl/mapkit/1018_1/Stone.glb.gz",
+    "texture": "QuestMapObj_1_icon.webp"
+  },
+  "1047_2-Hibiscus_A": {
+    "width": 644,
+    "height": 648,
+    "worldWidth": 0.3591146022081375,
+    "worldHeight": 0.36180563271045685,
+    "source": "asset/img/rl/mapkit/1047_2/Hibiscus_A.glb.gz",
+    "texture": "QuestMapObj_2_icon.webp"
+  },
+  "1047_2-Hibiscus_B_1": {
+    "width": 648,
+    "height": 569,
+    "worldWidth": 0.3673154339194298,
+    "worldHeight": 0.32184989005327225,
+    "source": "asset/img/rl/mapkit/1047_2/Hibiscus_B_1.glb.gz",
+    "texture": "QuestMapObj_2_icon.webp"
+  },
+  "1075_0-Piller_0": {
+    "width": 165,
+    "height": 648,
+    "worldWidth": 0.13109078258275986,
+    "worldHeight": 0.5362960919737816,
+    "source": "asset/img/rl/mapkit/1075_0/Piller_0.glb.gz",
+    "texture": "QuestMapObj_0__icon.webp"
+  },
+  "1075_0-Piller_1": {
+    "width": 172,
+    "height": 648,
+    "worldWidth": 0.13675882667303085,
+    "worldHeight": 0.5362960994243622,
+    "source": "asset/img/rl/mapkit/1075_0/Piller_1.glb.gz",
+    "texture": "QuestMapObj_0__icon.webp"
+  },
+  "1075_0-barrel_0": {
+    "width": 581,
+    "height": 648,
+    "worldWidth": 0.3403454124927521,
+    "worldHeight": 0.3804580867290497,
+    "source": "asset/img/rl/mapkit/1075_0/barrel_0.glb.gz",
+    "texture": "QuestMapObj_0__icon.webp"
+  },
+  "1075_0-house": {
+    "width": 648,
+    "height": 626,
+    "worldWidth": 1.3381942510604858,
+    "worldHeight": 1.2911396473646164,
+    "source": "asset/img/rl/mapkit/1075_0/house.glb.gz",
+    "texture": "QuestMapObj_0__icon.webp"
+  },
+  "1075_0-lamp": {
+    "width": 154,
+    "height": 648,
+    "worldWidth": 0.24378862231969833,
+    "worldHeight": 1.0721379034221172,
+    "source": "asset/img/rl/mapkit/1075_0/lamp.glb.gz",
+    "texture": "QuestMapObj_0__icon.webp"
+  },
+  "1075_5-clock": {
+    "width": 270,
+    "height": 648,
+    "worldWidth": 0.2142828106880188,
+    "worldHeight": 0.5240524113178253,
+    "source": "asset/img/rl/mapkit/1075_5/clock.glb.gz",
+    "texture": "QuestMapObj_5__icon.webp"
+  },
+  "1075_5-curtain_0": {
+    "width": 351,
+    "height": 648,
+    "worldWidth": 0.21095885336399078,
+    "worldHeight": 0.3944012224674225,
+    "source": "asset/img/rl/mapkit/1075_5/curtain_0.glb.gz",
+    "texture": "QuestMapObj_5__icon.webp"
+  },
+  "1075_5-curtain_1": {
+    "width": 363,
+    "height": 648,
+    "worldWidth": 0.21817214787006378,
+    "worldHeight": 0.3944012224674225,
+    "source": "asset/img/rl/mapkit/1075_5/curtain_1.glb.gz",
+    "texture": "QuestMapObj_5__icon.webp"
+  },
+  "1075_5-shelf": {
+    "width": 498,
+    "height": 648,
+    "worldWidth": 0.5179915577173233,
+    "worldHeight": 0.6767489463090897,
+    "source": "asset/img/rl/mapkit/1075_5/shelf.glb.gz",
+    "texture": "QuestMapObj_5__icon.webp"
+  },
+  "1075_7-boat_0": {
+    "width": 648,
+    "height": 445,
+    "worldWidth": 0.5463879704475403,
+    "worldHeight": 0.37304387986660004,
+    "source": "asset/img/rl/mapkit/1075_7/boat_0.glb.gz",
+    "texture": "QuestMapObj_7__icon.webp"
+  },
+  "1075_7-flower_0": {
+    "width": 648,
+    "height": 616,
+    "worldWidth": 0.14690490067005157,
+    "worldHeight": 0.13954321295022964,
+    "source": "asset/img/rl/mapkit/1075_7/flower_0.glb.gz",
+    "texture": "QuestMapObj_7__icon.webp"
+  },
+  "1075_7-flower_1": {
+    "width": 648,
+    "height": 559,
+    "worldWidth": 0.16217044740915298,
+    "worldHeight": 0.1395733691751957,
+    "source": "asset/img/rl/mapkit/1075_7/flower_1.glb.gz",
+    "texture": "QuestMapObj_7__icon.webp"
+  },
+  "1075_7-flower_2": {
+    "width": 539,
+    "height": 648,
+    "worldWidth": 0.1155441552400589,
+    "worldHeight": 0.13950057700276375,
+    "source": "asset/img/rl/mapkit/1075_7/flower_2.glb.gz",
+    "texture": "QuestMapObj_7__icon.webp"
+  }
+}

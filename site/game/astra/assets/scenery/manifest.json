@@ -1,0 +1,535 @@
+{
+  "treehouse": {
+    "file": "treehouse.webp",
+    "width": 611,
+    "height": 759,
+    "source": "site/asset/rl/native/scene/bld_100000_0.glb.gz",
+    "sha256": "b7f9ff6389e65e748661dcecc10c4c23b2c10928b18e40834b67f021504e8cbd",
+    "nativeKind": "buildings",
+    "nativeKey": "bld_100000_0",
+    "crop": [
+      36,
+      23,
+      647,
+      782
+    ]
+  },
+  "atelier": {
+    "file": "atelier.webp",
+    "width": 677,
+    "height": 795,
+    "source": "site/asset/rl/native/scene/bld_110200_0.glb.gz",
+    "sha256": "6f88bf4f547e266eb9a00371401fcaf75a57622fe0a7931d7a13a3ab030f2f99",
+    "nativeKind": "buildings",
+    "nativeKey": "bld_110200_0",
+    "crop": [
+      36,
+      24,
+      713,
+      819
+    ]
+  },
+  "clocktower": {
+    "file": "clocktower.webp",
+    "width": 847,
+    "height": 922,
+    "source": "site/asset/rl/native/scene/bld_110500_0.glb.gz",
+    "sha256": "3fafd3b2a88045f62bb2e3aecb07eecb4e029d61c1415d55d1b5d8a132e9f6ba",
+    "nativeKind": "buildings",
+    "nativeKey": "bld_110500_0",
+    "crop": [
+      38,
+      31,
+      885,
+      953
+    ]
+  },
+  "teahouse": {
+    "file": "teahouse.webp",
+    "width": 607,
+    "height": 741,
+    "source": "site/asset/rl/native/scene/bld_110700_0.glb.gz",
+    "sha256": "758e98a132d3726de702215c4876d1cdfe590682a1765764658c52000efc284d",
+    "nativeKind": "buildings",
+    "nativeKey": "bld_110700_0",
+    "crop": [
+      41,
+      20,
+      648,
+      761
+    ]
+  },
+  "teapot": {
+    "file": "teapot.webp",
+    "width": 575,
+    "height": 724,
+    "source": "site/asset/rl/native/scene/bld_120100_0.glb.gz",
+    "sha256": "f25e548bf4641b47e29d361fd83a11d11ea92567518453d685e57fac40ac6271",
+    "nativeKind": "buildings",
+    "nativeKey": "bld_120100_0",
+    "crop": [
+      14,
+      22,
+      589,
+      746
+    ]
+  },
+  "keyhouse": {
+    "file": "keyhouse.webp",
+    "width": 798,
+    "height": 609,
+    "source": "site/asset/rl/native/scene/bld_120200_0.glb.gz",
+    "sha256": "6f72d7ec4b80209533efe150c05f2ffa3217cd3b13b548103795ec3e936327b2",
+    "nativeKind": "buildings",
+    "nativeKey": "bld_120200_0",
+    "crop": [
+      29,
+      30,
+      827,
+      639
+    ]
+  },
+  "stargate": {
+    "file": "stargate.webp",
+    "width": 356,
+    "height": 655,
+    "source": "site/asset/rl/native/scene/bld_120000_0.glb.gz",
+    "sha256": "b84bd3cb7b03c468376099e2f5e839777a8ae299005e6b40ff7271d44e201b56",
+    "nativeKind": "buildings",
+    "nativeKey": "bld_120000_0",
+    "crop": [
+      9,
+      22,
+      365,
+      677
+    ]
+  },
+  "noticeboard": {
+    "file": "noticeboard.webp",
+    "width": 321,
+    "height": 386,
+    "source": "site/asset/rl/native/scene/bld_120500_0.glb.gz",
+    "sha256": "3d9287b515a79887bcd7c36b4428b0e64c8cbff26a8ab39177620943d3819bd7",
+    "nativeKind": "buildings",
+    "nativeKey": "bld_120500_0",
+    "crop": [
+      23,
+      26,
+      344,
+      412
+    ]
+  },
+  "campfire": {
+    "file": "campfire.webp",
+    "width": 151,
+    "height": 229,
+    "source": "site/asset/rl/native/scene/goods_1041.glb.gz",
+    "sha256": "d1d3838c867eb4813e93f73413a184d1375fafa5b042ed9348c95c9f5bb857de",
+    "nativeKind": "furniture",
+    "nativeKey": "goods_1041",
+    "crop": [
+      32,
+      85,
+      183,
+      314
+    ]
+  },
+  "lantern": {
+    "file": "lantern.webp",
+    "width": 234,
+    "height": 270,
+    "source": "site/asset/rl/native/scene/goods_1072.glb.gz",
+    "sha256": "f3611db9d0abc9136d66cf30c5a61ea6b29a74833c704d939f443a9b3b409462",
+    "nativeKind": "furniture",
+    "nativeKey": "goods_1072",
+    "crop": [
+      4,
+      12,
+      238,
+      282
+    ]
+  },
+  "grimoire": {
+    "file": "grimoire.webp",
+    "width": 248,
+    "height": 401,
+    "source": "site/asset/rl/native/scene/goods_1083.glb.gz",
+    "sha256": "62a6b9add5143c20f24c08a929421b8a88c5ee622fbe035f7ffcaf1101d38c72",
+    "nativeKind": "furniture",
+    "nativeKey": "goods_1083",
+    "crop": [
+      13,
+      13,
+      261,
+      414
+    ]
+  },
+  "angel": {
+    "file": "angel.webp",
+    "width": 370,
+    "height": 696,
+    "source": "site/asset/rl/native/scene/goods_1147.glb.gz",
+    "sha256": "bbb42a4e540c62e8be995fb785fb04ef0206905e3a13709a23e7be745d6783ff",
+    "nativeKind": "furniture",
+    "nativeKey": "goods_1147",
+    "crop": [
+      6,
+      15,
+      376,
+      711
+    ]
+  },
+  "pillar": {
+    "file": "pillar.webp",
+    "width": 126,
+    "height": 620,
+    "source": "site/asset/img/rl/ui/scene_library.webp",
+    "sha256": "a9147b9aad6e016f308f6b71df96cae6ebfb6949e09509bea7bfcdaa006ebdd6",
+    "sourceQuad": [
+      614,
+      846,
+      532,
+      1392,
+      642,
+      1392,
+      696,
+      846
+    ]
+  },
+  "stone": {
+    "file": "stone.webp",
+    "width": 640,
+    "height": 112,
+    "source": "site/asset/img/rl/ui/scene_library.webp",
+    "sha256": "a9147b9aad6e016f308f6b71df96cae6ebfb6949e09509bea7bfcdaa006ebdd6",
+    "sourceQuad": [
+      320,
+      1470,
+      210,
+      1575,
+      1385,
+      1575,
+      1270,
+      1470
+    ]
+  },
+  "gold-trim": {
+    "file": "gold-trim.webp",
+    "width": 512,
+    "height": 38,
+    "source": "site/asset/img/rl/ui/scene_library.webp",
+    "sha256": "a9147b9aad6e016f308f6b71df96cae6ebfb6949e09509bea7bfcdaa006ebdd6",
+    "sourceQuad": [
+      0,
+      1080,
+      0,
+      1113,
+      228,
+      1113,
+      236,
+      1080
+    ]
+  },
+  "timber": {
+    "file": "timber.webp",
+    "width": 480,
+    "height": 55,
+    "source": "site/asset/img/rl/ui/scene_forge.webp",
+    "sha256": "ae48c11fb6da8409793798ee1603ee7c45160ce2ba48eefcafbd69f50ab41294",
+    "sourceCrop": [
+      382,
+      77,
+      862,
+      132
+    ]
+  },
+  "brick": {
+    "file": "brick.webp",
+    "width": 167,
+    "height": 187,
+    "source": "site/asset/img/rl/ui/scene_forge.webp",
+    "sha256": "ae48c11fb6da8409793798ee1603ee7c45160ce2ba48eefcafbd69f50ab41294",
+    "sourceCrop": [
+      953,
+      281,
+      1120,
+      468
+    ]
+  },
+  "canopy": {
+    "file": "canopy.webp",
+    "width": 582,
+    "height": 304,
+    "source": "site/game/astra/assets/scenery/treehouse.webp",
+    "sha256": "2542d4d34e4f0555337f852852485f31c4d8398ac7536bb1d7b206c8b52fed4d",
+    "sourcePolygon": [
+      [
+        0,
+        0
+      ],
+      [
+        611,
+        0
+      ],
+      [
+        611,
+        303
+      ],
+      [
+        552,
+        279
+      ],
+      [
+        532,
+        243
+      ],
+      [
+        508,
+        262
+      ],
+      [
+        467,
+        279
+      ],
+      [
+        410,
+        281
+      ],
+      [
+        360,
+        282
+      ],
+      [
+        321,
+        279
+      ],
+      [
+        270,
+        262
+      ],
+      [
+        238,
+        232
+      ],
+      [
+        180,
+        216
+      ],
+      [
+        156,
+        197
+      ],
+      [
+        146,
+        231
+      ],
+      [
+        115,
+        257
+      ],
+      [
+        90,
+        279
+      ],
+      [
+        53,
+        303
+      ],
+      [
+        16,
+        287
+      ],
+      [
+        0,
+        246
+      ]
+    ]
+  },
+  "lamp": {
+    "file": "lamp.webp",
+    "width": 44,
+    "height": 104,
+    "source": "site/game/astra/assets/scenery/lantern.webp",
+    "sha256": "48e61c7719ebdbfe96c283ee54a3358c3171d8bb11d53fa619fa728589f4f915",
+    "sourceCrop": [
+      95,
+      0,
+      140,
+      105
+    ],
+    "mask": "lamp silhouette; table corners removed"
+  },
+  "book": {
+    "file": "book.webp",
+    "width": 186,
+    "height": 146,
+    "source": "site/game/astra/assets/scenery/grimoire.webp",
+    "sha256": "e0efedd58b2a53cf3e55fa7df9fdab19cfc5c2a0c36fa0a619f13bcc8ceece6f",
+    "sourceCrop": [
+      0,
+      0,
+      248,
+      148
+    ]
+  },
+  "water": {
+    "file": "water.webp",
+    "width": 512,
+    "height": 512,
+    "source": "site/game/etowaria-defense/assets/stage/water-surface.webp",
+    "sha256": "172416abfbaf6cd94fb7ea92a64df717be13c7e6f9297ca56380501d928c977c"
+  },
+  "sand": {
+    "file": "sand.webp",
+    "width": 512,
+    "height": 512,
+    "source": "site/game/etowaria-defense/assets/stage/sand-surface.webp",
+    "sha256": "8670b4e45917058768743df208958f3e61da1d7d98854e012f968489674be9f3"
+  },
+  "shelves": {
+    "file": "shelves.webp",
+    "width": 140,
+    "height": 428,
+    "source": "site/asset/img/rl/ui/scene_study.webp",
+    "sha256": "c0d47c41cffe864dd54e513d2f5a234392b909cd5f86a2a6bb4fda6d925f57fb",
+    "sourceQuad": [
+      1180,
+      493,
+      1168,
+      921,
+      1308,
+      921,
+      1320,
+      493
+    ]
+  },
+  "meadow": {
+    "file": "meadow.webp",
+    "width": 552,
+    "height": 224,
+    "source": "site/asset/img/rl/ui/title.webp",
+    "sha256": "bd12aa15f3633510b50f8beff3afb9571f97543f346ccf3054bfcc51c3750810",
+    "sourceCrop": [
+      10,
+      900,
+      700,
+      1180
+    ],
+    "sourcePolygon": [
+      [
+        0,
+        114
+      ],
+      [
+        45,
+        92
+      ],
+      [
+        65,
+        110
+      ],
+      [
+        112,
+        69
+      ],
+      [
+        150,
+        81
+      ],
+      [
+        185,
+        43
+      ],
+      [
+        220,
+        57
+      ],
+      [
+        251,
+        23
+      ],
+      [
+        293,
+        43
+      ],
+      [
+        332,
+        9
+      ],
+      [
+        366,
+        36
+      ],
+      [
+        401,
+        22
+      ],
+      [
+        438,
+        53
+      ],
+      [
+        470,
+        37
+      ],
+      [
+        515,
+        69
+      ],
+      [
+        551,
+        53
+      ],
+      [
+        597,
+        83
+      ],
+      [
+        629,
+        71
+      ],
+      [
+        674,
+        119
+      ],
+      [
+        690,
+        147
+      ],
+      [
+        690,
+        280
+      ],
+      [
+        0,
+        280
+      ]
+    ]
+  },
+  "forge-bay": {
+    "file": "forge-bay.webp",
+    "width": 780,
+    "height": 624,
+    "source": "site/asset/img/rl/ui/scene_forge.webp",
+    "sha256": "ae48c11fb6da8409793798ee1603ee7c45160ce2ba48eefcafbd69f50ab41294",
+    "sourceCrop": [
+      0,
+      220,
+      1250,
+      1220
+    ]
+  },
+  "study-bay": {
+    "file": "study-bay.webp",
+    "width": 780,
+    "height": 400,
+    "source": "site/asset/img/rl/ui/scene_study.webp",
+    "sha256": "c0d47c41cffe864dd54e513d2f5a234392b909cd5f86a2a6bb4fda6d925f57fb",
+    "sourceCrop": [
+      0,
+      220,
+      1560,
+      1020
+    ]
+  }
+}
