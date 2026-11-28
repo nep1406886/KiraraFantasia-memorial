@@ -4,13 +4,14 @@ import {DISTRICTS} from './castle-world.js';
 import {localMapSvg,mapExits,overviewRooms} from './atlas.js';
 import {BOONS, SYNERGIES, TIER_LABELS, activeSynergies, synergyHintFor} from './data.js';
 import {classKit} from './class-combat.js';
+import {classReadout} from './class-state.js';
 import {encounterProfile} from './encounters.js';
 
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pct = n => `${Math.max(0, Math.min(100, Number(n) || 0))}%`;
 const PAGE_SIZE = 24;
-const controls = character => {const kit=classKit(character);return `<div class="class-guide"><b>${kit.name} · ${kit.primary}</b><p>${kit.desc}</p><p>基础蓄满 0.75 秒 · K 轻放 / 蓄满冷却 ${kit.cooldown.join(' / ')} 秒，攻速会缩短冷却。<br>J 普攻、K 技能与 Q 终结分别使用对应祝福；持续领域也能触发命中祝福，终结伤害不回能。</p></div><div class="control-grid"><span><kbd>A / D · ← / →</kbd>移动</span><span><kbd>空格 · ↓ 空格</kbd>跳跃 / 二段跳 · 下穿平台</span><span><kbd>J · ↑ J</kbd>${kit.primary} / 上挑式</span><span><kbd>↓ J</kbd>空中下坠攻击</span><span><kbd>按住 K → 松开</kbd>${kit.skill}</span><span><kbd>Shift / L</kbd>闪身 / 完美闪避</span><span><kbd>Q</kbd>${kit.ultimate}</span><span><kbd>E</kbd>互动 / 经过门扉</span><span><kbd>M</kbd>探索地图</span><span><kbd>Esc</kbd>暂停 / 返回</span></div>`;};
+const controls = character => {const kit=classKit(character);return `<div class="class-guide"><b>${kit.name} · ${kit.primary}</b><p>${kit.desc}</p><p>基础蓄满 ${kit.chargeTime} 秒 · K 轻放 / 蓄满冷却 ${kit.cooldown.join(' / ')} 秒，攻速会缩短冷却。${character?.classId===2?'圣歌收束冷却 2.2 秒。':''}<br>J 普攻、K 技能与 Q 终结分别使用对应祝福；持续领域也能触发命中祝福，终结伤害不回能。</p></div><div class="control-grid"><span><kbd>A / D · ← / →</kbd>移动</span><span><kbd>空格 · ↓ 空格</kbd>跳跃 / 二段跳 · 下穿平台</span><span><kbd>J · ↑ J</kbd>${kit.primary} / 上挑式</span><span><kbd>↓ J</kbd>空中下坠攻击</span><span><kbd>轻按 / 按住 K → 松开</kbd>${kit.skill}</span><span><kbd>Shift / L</kbd>闪身 / 完美闪避</span><span><kbd>Q</kbd>${kit.ultimate}</span><span><kbd>E</kbd>互动 / 经过门扉</span><span><kbd>M</kbd>探索地图</span><span><kbd>Esc</kbd>暂停 / 返回</span></div>`;};
 const regionNames = {forest:'翠风原野',ruins:'白金遗庭',water:'星潮水道',astral:'月影星庭'};
 
 function visitedSet(game) {
@@ -400,7 +401,7 @@ export class UI {
       slots[0].innerHTML=`<kbd>J</kbd>${kit.primary}`;slots[1].innerHTML=`<kbd>K</kbd><b>${kit.skill}</b>`;
       $('ult-slot').title=kit.ultimate;slots[1].title=kit.desc;
       document.querySelector('[data-input="attack"]').textContent=['连斩','连射','圣铃','突刺','投瓶'][character?.classId||0];
-      document.querySelector('[data-input="spell"]').textContent=['剑气','彗弹','祈愿','盾卫','炼成'][character?.classId||0];
+      document.querySelector('[data-input="spell"]').textContent=kit.touch;
     }
     $('hud-hp-text').textContent = `${Math.ceil(hp)} / ${Math.ceil(maxHp)}`;
     $('hud-hp').style.width = pct(hp/maxHp*100);
@@ -421,13 +422,22 @@ export class UI {
     $('combo-track').style.width = pct((player.comboTimer || 0)/3.5*100);
     for (const key of ['blade','star','flow']) document.querySelector(`[data-mark="${key}"]`)?.classList.toggle('active',Boolean(player.marks?.[key]));
     $('dash-slot').querySelector('b').textContent = player.dashCd > .1 ? `${player.dashCd.toFixed(1)} 秒` : '闪身';
-    const kit=classKit(character),skill=document.querySelector('.skill-strip>span:nth-child(2)'),touchSkill=document.querySelector('[data-input="spell"]');
+    const kit=classKit(character),readout=classReadout(game),skill=document.querySelector('.skill-strip>span:nth-child(2)'),touchSkill=document.querySelector('[data-input="spell"]');
     const ready=player.charging&&player.charge>=1;
-    const status=player.skillCd>.05?`冷却 ${player.skillCd.toFixed(1)} 秒`:player.charging?(ready?'蓄满 · 松开释放':`蓄力 ${Math.floor(player.charge*100)}%`):kit.skill;
+    const status=player.skillCd>.05?`冷却 ${player.skillCd.toFixed(1)} 秒`:player.charging?(ready?'蓄满 · 松开释放':`蓄力 ${Math.floor(player.charge*100)}%`):(readout.skill||kit.skill);
     skill.querySelector('b').textContent=status;skill.classList.toggle('ready',ready);skill.classList.toggle('cooling',player.skillCd>.05);
-    touchSkill.textContent=player.skillCd>.05?`${player.skillCd.toFixed(1)}s`:player.charging?(ready?'释放':`${Math.floor(player.charge*100)}%`):['剑气','彗弹','祈愿','盾卫','炼成'][character.classId||0];
+    touchSkill.textContent=player.skillCd>.05?`${player.skillCd.toFixed(1)}s`:player.charging?(ready?'释放':`${Math.floor(player.charge*100)}%`):(readout.skill?'收束':kit.touch);
     touchSkill.classList.toggle('ready',ready);
-    $('class-state').textContent=player.swordTime>0?`剑势 ${player.swordTime.toFixed(1)}秒 · 下次剑气 +25%`:player.guardCounter>0?`反击 ${player.guardCounter.toFixed(1)}秒 · 冲锋 +35%`:'';
+    const meter=$('class-state');
+    if(!meter.querySelector('.job-hint'))meter.innerHTML='<b class="job-name"></b><span class="job-pips" aria-hidden="true"><i></i><i></i><i></i></span><span class="job-hint"></span>';
+    meter.style.setProperty('--job-color',readout.color);meter.classList.toggle('ready',readout.ready);
+    meter.querySelector('.job-name').textContent=`${readout.label} ${readout.value}/${readout.max}`;
+    meter.querySelector('.job-hint').textContent=matchMedia('(pointer:coarse), (max-width:760px)').matches?readout.brief:readout.hint;
+    meter.title=readout.hint;
+    meter.querySelectorAll('i').forEach((pip,i)=>pip.classList.toggle('filled',i<readout.value));
+    document.querySelector('[data-input="attack"]').textContent=readout.action;
+    const primarySlot=document.querySelector('.skill-strip>span:first-child');
+    if(primarySlot.dataset.action!==readout.action){primarySlot.innerHTML=`<kbd>J</kbd>${readout.action}`;primarySlot.dataset.action=readout.action;}
     $('ult-slot').classList.toggle('ready',energy>=100);
     $('ult-slot').querySelector('b').textContent = classKit(character).ultimate+(energy>=100?' ✦':'');
     const interaction = game.interaction;

@@ -1,13 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
-import {NativeVFX,nativeEffectFor,projectilePose} from '../js/native-vfx.js';
+globalThis.window={location:{protocol:'http:'}};
+const {NativeVFX,nativeEffectFor,projectilePose}=await import('../js/native-vfx.js');
 const index=JSON.parse(readFileSync(new URL('../../../asset/rl/native/index.json',import.meta.url)));
 const enemy=JSON.parse(readFileSync(new URL('../../../asset/rl/native/enemy-attacks.json',import.meta.url)));
 
 test('all six elements and five jobs map to real original effect scenes and timelines',()=>{
   for(let classId=0;classId<5;classId++)for(let elementId=0;elementId<6;elementId++){
-    for(const type of ['slash','thrust','prayer','alchemy','meteor','hit','cast','ultimate','nova','resonance','aegis','parry','guard','break','heal','death','enemySlash','enemyImpact','projectile']){
+    for(const type of ['slash','thrust','prayer','alchemy','meteor','hit','cast','ultimate','nova','resonance','aegis','parry','guard','break','heal','death','enemySlash','enemyImpact','projectile','petalCut','shieldSweep','starFall','starCollapse','bell','bloom','choirCross','reactionBloom']){
       const spec=nativeEffectFor({type,r:100,dir:1,friendly:true,maxLife:.34},{classId,elementId});
       const entry=(spec.enemy?enemy:index).effects[spec.key];assert.ok(entry,spec.key);
       assert.ok(existsSync(new URL('../../../'+entry.file,import.meta.url)));

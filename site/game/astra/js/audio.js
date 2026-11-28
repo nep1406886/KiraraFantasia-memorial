@@ -321,6 +321,26 @@ export class Sound {
     const p = clamp(Number(power) || 1, .15, 1.8);
     const j = this._jitter(.05);
     switch (name) {
+      case 'bell':
+        this._chime([659.25,987.77],.42*p,.035,.4);
+        this._air(750,.12,.07*p,0,.6,.4);break;
+      case 'choir':
+        this._chime([392,493.88,587.33,783.99],.65*p,.055,.75);
+        this._air(1100,.36,.1*p,0,.55,.4,true);break;
+      case 'constellation':
+        this._tone(110,55,.28,.16*p,0,true,'sine',.006);
+        this._chime([523.25,783.99,1046.5],.65*p,.035,.6);break;
+      case 'counter':
+        this._tone(145,62,.22,.22*p,0,true,'sine',.005);
+        this._air(900,.18,.18*p,0,.8,.4);
+        this._chime([587.33,880],.5*p,.02,.5);break;
+      case 'flask':
+        this._air(530,.12,.12*p,0,1.2,.7);
+        this._chime([392+meta*55,783.99+meta*55],.28*p,.02,.24);break;
+      case 'reaction':
+        this._tone(120,48,.28,.2*p,0,true,'sine',.004);
+        this._air(760,.2,.18*p,0,.65,.4,true);
+        this._chime([440,659.25,880],.55*p,.03,.45);break;
       case 'slash': {
         // Airy silk blade whoosh + subtle wooden grip snap, subtly rising across combo step.
         const step = 1 + clamp(Number(meta) || 0, 0, 3) * .09;

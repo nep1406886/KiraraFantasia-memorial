@@ -5,6 +5,7 @@ import { BOONS, CHARACTERS, activeSynergies, synergyHintFor } from '../js/data.j
 import { damageValue, landOnPlatforms, seeded } from '../js/math.js';
 import { START_ROOM, getRoom, unlockBoss } from '../js/world.js';
 import {relicValue} from '../js/encounters.js';
+import {resolveAttack} from '../js/class-combat.js';
 
 const saved = new Map();
 globalThis.localStorage = {
@@ -676,19 +677,20 @@ test('slash and spell payloads stay unscaled so resolved hits do not multiply th
   game.slash();
   const baseSlash = game.pendingAttacks[0].damage;
   game.castSpell();
-  const baseSpell = game.projectiles[0].damage;
+  const baseSpell = game.pendingAttacks.find(a=>a.method==='star').damage;
   game.weapon = { profile: { damage: 1.4 } };
   Object.assign(game.player, { attackCd: 0, skillCd: 0, chainTimer: 0 });
   game.pendingAttacks = []; game.projectiles = [];
+  game.player.job.follow=0;
   game.slash(); game.castSpell();
   assert.equal(game.pendingAttacks[0].damage, baseSlash);
-  assert.equal(game.projectiles[0].damage, baseSpell);
+  assert.equal(game.pendingAttacks.find(a=>a.method==='star').damage, baseSpell);
   const enemy = game.spawnEnemy('sprout', 650);
   enemy.hp = enemy.maxHp = 1000;
   game.damageEnemy(enemy, game.pendingAttacks[0].damage, 'blade');
   assert.equal(1000 - enemy.hp, Math.round(baseSlash * 1.4));
   const remaining = enemy.hp;
-  game.damageEnemy(enemy, game.projectiles[0].damage, 'star');
+  game.damageEnemy(enemy, game.pendingAttacks.find(a=>a.method==='star').damage, 'star');
   assert.equal(remaining - enemy.hp, Math.round(baseSpell * 1.4));
 });
 
@@ -817,7 +819,7 @@ test('new moon extends the actual slash radius and prism adds penetration only t
   game.pendingAttacks=[];game.player.attackCd=0;game.player.chainTimer=0;
   build(game,'crescent-dance','prism-focus');
   game.slash();assert.equal(game.pendingAttacks[0].r,radius*1.12);
-  game.castSpell();assert.equal(game.projectiles.at(-1).pierce,1);
+  game.castSpell();assert.equal(game.projectiles.length,0);assert.ok(game.pendingAttacks.some(a=>a.method==='star'));
   game.player.skillCd=0;game.player.charge=1;game.castSpell();assert.equal(game.projectiles.at(-1).pierce,4);
 });
 
@@ -855,8 +857,9 @@ test('aegis grants its immediate shield through reward selection and adds a reso
 
 test('stellar encore increases ultimate damage and returns energy even with no targets', () => {
   const { game } = makeGame();build(game,'stellar-encore');
-  const e=trainingTarget(game,game.player.x+100);game.player.energy=100;game.ultimate();
-  assert.equal(e.maxHp-e.hp,356);assert.equal(game.player.energy,20);
+  const e=trainingTarget(game,game.player.x+280);game.player.energy=100;game.ultimate();
+  for(const a of game.pendingAttacks)resolveAttack(game,a);
+  assert.equal(e.maxHp-e.hp,178+59*3);assert.equal(game.player.energy,20);
   game.enemies=[];game.player.energy=100;game.ultimate();assert.equal(game.player.energy,20);
 });
 
@@ -909,8 +912,8 @@ test('gale echo fires on the fourth primary hit and supplies its knockback once'
 
 test('finale aria fires three additional strikes and refreshes dash and spell cooldowns', () => {
   const { game } = makeGame();build(game,'night-spark','stellar-encore');
-  const e=trainingTarget(game,game.player.x+100);game.player.energy=100;game.player.dashCd=.8;
-  game.ultimate();assert.equal(e.maxHp-e.hp,356+141);
+  const e=trainingTarget(game,game.player.x+280);game.player.energy=100;game.player.dashCd=.8;
+  game.ultimate();for(const a of game.pendingAttacks)resolveAttack(game,a);assert.equal(e.maxHp-e.hp,178+59*3+141);
   assert.equal(game.player.dashCd,0);assert.equal(game.player.skillCd,0);
   assert.equal(game.effects.filter(f=>f.type==='pillar').length,3);
 });

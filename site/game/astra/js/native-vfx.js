@@ -16,10 +16,17 @@ export function projectilePose(event, authoredDirection = 1) {
 // Spatial delivery is original to Astra; geometry, UV animation and emitters
 // come from the shared original battle assets in site/asset.
 export function nativeEffectFor(event, character = {}) {
-  const element = ELEMENTS[character.elementId] || 'sun';
+  const element = ELEMENTS.includes(event.element)?event.element:ELEMENTS[character.elementId] || 'sun';
   const job = CLASSES[character.classId] || 'fighter';
   const impact = `ef_btl_dmg_all_${element}_00`;
   const type = event.type;
+  if(type==='petalCut'&&!event.ultimate)return {key:`ef_btl_fighter_skill_01_${element}_01_00`,size:event.r*2,frame:30,endFrame:43,sampleFrame:34,duration:.28,centered:true,mirror:event.dir>0,turn:(event.variant===1?.55:-.4)*(event.dir||1)};
+  if(type==='shieldSweep')return {key:`ef_btl_knight_skill_01_${element}_01_00`,size:event.r*2.2,frame:48,endFrame:67,sampleFrame:55,duration:.32,centered:true,mirror:event.dir>0};
+  if(type==='starFall')return {key:`ef_btl_magician_skill_02_${element}_02_01`,size:180,frame:3,endFrame:18,sampleFrame:9,duration:event.maxLife,turn:Math.PI/2,centered:true,attachedLife:true};
+  if(type==='starCollapse')return {key:impact,size:event.r*1.8,frame:3,duration:.5,centered:true};
+  if(type==='bell'||type==='bloom')return {key:`ef_btl_priest_skill_01_${element}_00_01`,size:Math.min(420,event.r*(type==='bell'?1.1:1.6)),frame:3,endFrame:28,sampleFrame:13,duration:.45,centered:true};
+  if(type==='choirCross')return {key:`ef_btl_priest_skill_02_${element}_02_01`,size:Math.min(400,event.r*1.5),frame:8,endFrame:27,sampleFrame:13,duration:.4,centered:true};
+  if(type==='reactionBloom')return {key:`ef_btl_dmg_all_${element}_00`,size:event.r*1.7,frame:3,duration:.5,centered:true};
   if(event.ultimate||type==='ultimate'){
     const cls=character.classId||0;
     const [frame,endFrame,sampleFrame,duration]=[[38,51,40,.4],[20,43,24,.5],[20,39,24,.5],[38,51,40,.4],[35,52,40,.5]][cls];
@@ -101,7 +108,10 @@ export class NativeVFX {
   async prepare(character) {
     const token = this.generation;
     const primary=['slash','cast','prayer','thrust','alchemy'][character.classId||0];
-    const events = [{type:primary,r:95},{type:'hit'},{type:'cast',r:40},{type:'projectile',friendly:true,r:12},{type:'ultimate'},{type:'resonance',r:150},{type:'enemySlash',r:100},{type:'aegis'},{type:'heal'}];
+    const special=['petalCut','starCollapse','bloom','shieldSweep','reactionBloom'][character.classId||0];
+    const events = [{type:primary,r:95},{type:special,r:140},{type:'hit'},{type:'cast',r:40},{type:'projectile',friendly:true,r:12},{type:'ultimate'},{type:'resonance',r:150},{type:'enemySlash',r:100},{type:'aegis'},{type:'heal'}];
+    if(character.classId===1)events.push({type:'starFall',r:80,maxLife:.5});
+    if(character.classId===2)events.push({type:'choirCross',r:180});
     // Two workers bound GLTF decoding and particle allocation during loading.
     let next = 0;
     const work = async () => {
@@ -195,7 +205,7 @@ export class NativeVFX {
       if (!r) continue;
       const {event,spec} = record;
       record.age += dt;
-      const ended=spec.projectile?event.life<=0||!g.projectiles.includes(event):spec.sustain?event.life<=0||!g.effects.includes(event):record.age>=spec.duration||(spec.attached&&event.life<=0);
+      const ended=spec.projectile?event.life<=0||!g.projectiles.includes(event):spec.sustain?event.life<=0||!g.effects.includes(event):record.age>=spec.duration||((spec.attached||spec.attachedLife)&&event.life<=0);
       if (ended) { this.retire(record); continue; }
       if(spec.sustain){
         const frame=12+Math.min(1,event.charge||0)*18;

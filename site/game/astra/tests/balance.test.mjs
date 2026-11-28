@@ -77,9 +77,9 @@ test('cleric and alchemist fields trigger lifesteal and chain without repeated l
     assert.equal(target.stun,0,'periodic damage cannot keep cancelling telegraphs');
   }
 });
-test('empty prayer casts cannot heal and faster casts replace their old prayer field',()=>{
+test('empty prayer casts cannot heal and recasts consume rather than stack gardens',()=>{
   const {g}=arena(2);g.enemies=[];
-  for(let i=0;i<8;i++){g.player.skillCd=0;g.player.charge=1;g.castSpell();step(g);assert.equal(g.combatFields.length,1);}
+  for(let i=0;i<8;i++){g.player.skillCd=0;g.player.charge=1;g.castSpell();step(g);assert.equal(g.combatFields.length,i%2===0?1:0);}
   settle(g);assert.equal(g.player.hp,30);assert.equal(g.player.energy,0);
 });
 test('periodic fields do not spend the next deliberate counterattack',()=>{
@@ -93,18 +93,19 @@ test('granting a lower-cap shield never consumes an existing stronger shield',()
   g.player.character.elementTrait={id:'earth'};g.damageEnemy(g.enemies[0],10,'star');assert.equal(g.player.shield,60);
   g.player.chain=1;g.player.chainTimer=1;g.slash();resolveAttack(g,g.pendingAttacks[0]);assert.equal(g.player.shield,60);
 });
-test('warrior sword momentum requires a finisher hit and buffs exactly one following skill',()=>{
+test('warrior sword momentum requires a hit and divides one amplified skill across its cuts',()=>{
   const {g,target}=arena(0);g.player.chain=1;g.player.chainTimer=1;g.slash();resolveAttack(g,g.pendingAttacks[0]);
-  assert.equal(g.player.swordTime,3);g.player.charge=1;g.castSpell();assert.equal(g.projectiles[0].damage,125);assert.equal(g.player.swordTime,0);
+  assert.equal(g.player.job.edge,1);g.pendingAttacks=[];g.player.charge=1;g.castSpell();
+  assert.ok(Math.abs(g.projectiles[0].damage+g.pendingAttacks[0].damage-116)<1e-8);assert.equal(g.player.job.edge,0);
   g.player.skillCd=0;g.player.charge=1;g.castSpell();assert.equal(g.projectiles.at(-1).damage,100);
-  g.player.attackCd=0;g.player.chain=1;target.x=2900;g.slash();resolveAttack(g,g.pendingAttacks.at(-1));assert.equal(g.player.swordTime,0);
+  g.player.attackCd=0;g.player.chain=1;target.x=2900;g.slash();resolveAttack(g,g.pendingAttacks.at(-1));assert.equal(g.player.job.edge,0);
 });
 test('knight precision window, rear vulnerability, counter consumption and on-hit shield are distinct',()=>{
   for(const dir of [-1,1]){
     const {g}=arena(3,180,dir),p=g.player;p.charging=true;p.guardAge=.1;
     g.hurt(20,p.x+dir*100);assert.equal(p.hp,28);assert.equal(p.guardCounter,3);
     p.skillCd=0;p.charge=1;g.castSpell();assert.equal(p.guardCounter,0);assert.equal(p.shield,0);
-    assert.ok(Math.abs(g.pendingAttacks[0].damage-118.8)<1e-8);resolveAttack(g,g.pendingAttacks[0]);assert.equal(p.shield,8);
+    assert.ok(Math.abs(g.pendingAttacks[0].damage-118.8*1.16)<1e-8);assert.equal(p.job.resolve,0);resolveAttack(g,g.pendingAttacks[0]);assert.equal(p.shield,8);
     p.shield=0;p.hp=30;p.charging=true;p.guardAge=.1;p.guardReady=true;p.invuln=0;
     g.hurt(20,p.x-dir*100);assert.equal(p.hp,10);assert.equal(p.charging,false);assert.equal(p.guardCounter,0);
   }
@@ -134,6 +135,6 @@ test('airborne projectile bonuses remain tied to release even after landing',()=
 test('a held spell waits for attack recovery and the ready cue matches the full meter',()=>{
   const {g,held}=arena(1);g.player.attackCd=.2;held.add('spell');held.add('attack');
   for(let i=0;i<10;i++)step(g);assert.equal(g.player.charging,false);assert.equal(g.projectiles.length,0);
-  for(let i=0;i<50;i++)step(g);assert.equal(g.player.charge,1);
-  held.clear();step(g);assert.equal(g.player.skillCd,2.4);assert.ok(g.projectiles[0].homing);
+  for(let i=0;i<60;i++)step(g);assert.equal(g.player.charge,1);
+  held.clear();step(g);assert.equal(g.player.skillCd,2.8);assert.ok(g.pendingAttacks.some(a=>a.fx?.type==='starCollapse'));assert.ok(g.combatFields.some(f=>f.type==='gravity'));
 });

@@ -28,7 +28,7 @@ export const BOONS = [
   { id: 'small-moon', name: '口袋里的月亮', desc: '获得一颗环绕星，触碰敌人造成星辉伤害并可触发连携。', tag: '环绕 · 近身', color: '#e1c985', icon: '☾', tier: 'epic', stat: 'orbit', value: 14 },
   { id: 'glass-garden', name: '玻璃花房', desc: '进入每个关卡时获得 12 点护盾。', tag: '生存 · 护盾', color: '#8ec5b0', icon: '⬡', tier: 'common', stat: 'shield', value: 12 },
   { id: 'comet-step', name: '彗星的脚步', desc: '闪身穿过敌人时额外造成 20 点基础伤害。', tag: '闪身 · 攻击', color: '#89c4be', icon: '➶', tier: 'rare', stat: 'dashDamage', value: 20 },
-  { id: 'star-trio', name: '三重星芒', desc: '职业技能总伤害提高 40%。弹体技能额外 2 枚并分摊总威力与回能；僧侣增强圣光与花庭。', tag: '技能 · 扩展', color: '#d9b574', icon: '✣', tier: 'epic', stat: 'spellCount', value: 2 },
+  { id: 'star-trio', name: '三重星芒', desc: '职业技能总伤害提高 40%。剑气与药剂额外 2 枚并分摊威力；星阵、圣歌和盾击增强总威力，回能保持不变。', tag: '技能 · 扩展', color: '#d9b574', icon: '✣', tier: 'epic', stat: 'spellCount', value: 2 },
   { id: 'feather-vow', name: '羽毛的约定', desc: '在空中发动的攻击伤害提高 30%。', tag: '空中 · 全攻击', color: '#9dc4a2', icon: '↟', tier: 'rare', stat: 'airDamage', value: .3 },
   { id: 'last-page', name: '故事的最后一页', desc: '对生命低于 30% 的敌人，所有攻击伤害提高 35%。', tag: '全攻击 · 终结', color: '#d9a47a', icon: '◈', tier: 'rare', stat: 'execute', value: .35 },
   { id: 'gentle-rain', name: '温柔的雨', desc: '攻击命中时，回复本次伤害 2% 的生命。', tag: '全攻击 · 汲取', color: '#7db8a6', icon: '☂', tier: 'epic', stat: 'leech', value: .02 },
@@ -42,6 +42,11 @@ export const BOONS = [
   { id: 'shatter-bell', name: '碎星古钟', desc: '对首领造成的破防积累提高 45%，击破星核时回复 15 点能量。', tag: '破防 · 首领', color: '#d2b46e', icon: '❖', tier: 'rare', stat: 'staggerGain', value: .45 },
   { id: 'stellar-encore', name: '星幕返场', desc: '终结技伤害提高 35%，释放后返还 20 点星之共鸣能量。', tag: '终结技 · 爆发', color: '#c79ee0', icon: '★', tier: 'epic', stat: 'ultPower', value: .35 },
   { id: 'aegis-bloom', name: '星盾绽放', desc: '立即获得 10 点护盾，触发三重连奏时释放星光护波并补盾。', tag: '护盾 · 反震', color: '#8ac7b4', icon: '⬟', tier: 'rare', stat: 'shieldPulse', value: 18 },
+  {id:'sword-encore',classId:0,name:'樱刃返歌',desc:'收刀追斩窗口延长至 1.55 秒；消耗 3 层剑势时追加一道斩击，将同样的总威力分摊为更多连击。',tag:'战士 · 连段',color:'#db9d8c',icon:'✿',tier:'rare',stat:'swordEncore',value:1},
+  {id:'star-lens',classId:1,name:'未落的星',desc:'星阵爆炸半径增加 25；引爆后在脚下保留一处新星阵，可围绕自己的阵地继续布阵。',tag:'魔法使 · 布阵',color:'#a5addc',icon:'✧',tier:'rare',stat:'starLens',value:1},
+  {id:'choir-step',classId:2,name:'花间舞步',desc:'花庭内每次 J 命中使闪身冷却缩短 0.18 秒；进出花庭接续圣铃，积累圣歌后收束。',tag:'僧侣 · 游走',color:'#91bfa8',icon:'❀',tier:'rare',stat:'choirStep',value:1},
+  {id:'bastion-oath',classId:3,name:'不退之誓',desc:'冲锋对首领的破防倍率额外增加 40 个百分点；决意越高，破防越强。',tag:'骑士 · 破防',color:'#8dbec5',icon:'⬡',tier:'rare',stat:'bastionOath',value:1},
+  {id:'chain-reaction',classId:4,name:'连成实验',desc:'单次催化最多引爆 6 名已附着药剂的敌人。先播撒不同药剂，再用混合反应串起敌群。',tag:'炼金术士 · 连锁',color:'#c3a5d1',icon:'⚗',tier:'rare',stat:'chainReaction',value:1},
 ];
 
 export const SYNERGIES = [

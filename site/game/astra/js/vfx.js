@@ -1,6 +1,7 @@
 // Presentation only: geometry never owns hit detection or consumes gameplay RNG.
 import {clamp} from './math.js';
 import {classKit} from './class-combat.js';
+import {drawSpecialField} from './class-vfx.js';
 const TAU=Math.PI*2;
 const mix=(a,b,t)=>a+(b-a)*t;
 
@@ -141,13 +142,14 @@ export function drawProjectile(renderer,s){
 export function drawCombatFields(renderer){
   const c=renderer.ctx,g=renderer.g;
   for(const f of g.combatFields||[]){
-    if(f.delay>0)continue;
+    if(f.delay>0||f.life<=0||Math.abs(f.x-g.camera-720)>720+f.r||Math.abs(f.y-g.cameraY-405)>405+f.r)continue;
+    if(drawSpecialField(renderer,f))continue;
     const alpha=Math.min(1,f.life/.4),holy=f.type==='sanctuary';
     c.save();c.globalAlpha=alpha;c.translate(f.x,f.y);
     const fill=c.createRadialGradient(0,0,10,0,0,f.r);fill.addColorStop(0,holy?'#e5fff633':'#ebcaff44');fill.addColorStop(1,'#ffffff00');c.fillStyle=fill;c.beginPath();c.arc(0,0,f.r,0,Math.PI*2);c.fill();
     c.strokeStyle=holy?'#84c9b8':'#bc8acb';c.lineWidth=2;c.setLineDash([5,9]);c.lineDashOffset=-g.clock*12;c.beginPath();c.arc(0,0,f.r,0,Math.PI*2);c.stroke();c.setLineDash([]);
     for(let i=0;i<6;i++){const a=i*Math.PI/3+g.clock*.18;renderer.star(Math.cos(a)*f.r,Math.sin(a)*f.r,6,holy?'#dbfff0':'#e3bcf0',a);}
-    renderer.text(holy?'祈愿 · 回复':'反应 · 易伤',0,12,13,holy?'#4d9e8b':'#9a65b1');c.restore();
+    renderer.text(holy?(f.source==='prayer-skill'?'花庭 · K 收束':'圣域 · 圣歌'):'反应 · 易伤',0,f.r-15,13,holy?'#4d9e8b':'#9a65b1');c.restore();
   }
 }
 

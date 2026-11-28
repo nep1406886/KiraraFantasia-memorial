@@ -3,6 +3,7 @@ import {Scenery} from './scenery.js';
 import {drawLocalMinimap} from './atlas.js';
 import {doorStatus,getRoom} from './world.js';
 import {drawEffect,drawThreat,drawProjectile,drawCutin,drawCombatFields} from './vfx.js';
+import {drawClassEffect,drawClassState} from './class-vfx.js';
 const W=1440,H=810,TAU=Math.PI*2;
 const THEMES={
   forest:{sky:['#c6ddd3','#eef0cf','#96b7a0'],sun:'#ffedb7',far:'#8caf9f',mid:'#557d6e',near:'#315a4d',ground:'#263f36',edge:'#a6c493',flower:'#e7b896'},
@@ -49,6 +50,7 @@ export class Renderer {
     c.setTransform(this.dpr,0,0,this.dpr,0,0);c.globalAlpha=1;c.save();c.setTransform(worldTransform);
     for(const s of g.projectiles)if(!s.nativeReady||!this.nativeAvailable)drawProjectile(this,s);
     for(const fx of g.effects)if(!['danger','warning','spawn','afterimage'].includes(fx.type))this.fx(fx);
+    drawClassState(this);
     for(const p of g.particles){c.globalAlpha=Math.min(1,p.life/.2);this.star(p.x,p.y,p.size,p.color,p.life*4);}c.globalAlpha=1;
     for(const f of g.floaters){c.save();c.globalAlpha=clamp(f.life/.2,0,1);c.shadowColor='#243b34';c.shadowBlur=5;c.lineWidth=3;c.strokeStyle='#223449bb';c.font=`700 ${f.big?26:20}px "Microsoft YaHei",sans-serif`;c.textAlign='center';c.strokeText(f.text,f.x,f.y);c.fillStyle=f.color;c.fillText(f.text,f.x,f.y);c.restore();}
     c.restore();this.scene.foreground();this.minimap();drawCutin(this);
@@ -125,7 +127,7 @@ export class Renderer {
       if(g.mods.orbit){const orb=g.orbitPose();this.star(orb.x,orb.y,15,'#ffe49e',g.clock*2);}
     }
   }
-  fx(f){if(f.nativeReady&&this.nativeAvailable)return;if(drawEffect(this,f))return;const c=this.ctx,g=this.g,p=1-f.life/f.maxLife,alpha=Math.min(1,f.life/.13);c.save();c.globalAlpha=alpha;
+  fx(f){if(drawClassEffect(this,f))return;if(f.nativeReady&&this.nativeAvailable)return;if(drawEffect(this,f))return;const c=this.ctx,g=this.g,p=1-f.life/f.maxLife,alpha=Math.min(1,f.life/.13);c.save();c.globalAlpha=alpha;
     if(f.type==='thrust'){c.translate(f.x,f.y);c.scale(f.dir||1,1);if(f.variant===3)c.rotate(-.55);c.fillStyle=f.color;c.beginPath();c.moveTo(-f.r,0);c.lineTo(f.r*.45,-12*(1-p));c.lineTo(f.r,0);c.lineTo(f.r*.45,12*(1-p));c.closePath();c.fill();c.restore();return;}
     if(f.type==='spellTarget'){c.strokeStyle=f.color;c.lineWidth=2;c.setLineDash([4,7]);c.beginPath();c.arc(f.x,f.y,f.r*(.8+p*.2),0,TAU);c.stroke();c.restore();return;}
     if(f.type==='afterimage'){if(!this.sprite(f.key,'run',g.clock,f.x,f.y,133,f.facing,.18*(1-p))){c.globalAlpha=.23*(1-p);c.strokeStyle='#d9c5ff';c.lineWidth=5;c.beginPath();c.ellipse(f.x,f.y-68,22,65,-(f.facing||1)*.25,0,TAU);c.stroke();this.star(f.x,f.y-75,18,'#f9e4ff',g.clock);}c.restore();return;}
