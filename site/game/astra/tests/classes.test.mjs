@@ -33,15 +33,15 @@ test('mage primary travels at range and remains a primary blessing and mark',()=
 });
 test('priest third primary grants a shield only after hitting',()=>{
   const {g}=setup(2);g.player.chain=1;g.player.chainTimer=1;g.slash();resolveAttack(g,g.pendingAttacks[0]);assert.equal(g.player.shield,0);
-  enemy(g,755);resolveAttack(g,g.pendingAttacks[0]);assert.equal(g.player.shield,6);
+  enemy(g,755);resolveAttack(g,g.pendingAttacks[0]);assert.equal(g.player.shield,4);
 });
 test('sanctuary heals inside its actual radius, stops at expiry and is cleared on room transition',()=>{
   const {g}=setup(2);g.player.hp=50;g.player.charge=1;g.castSpell();assert.equal(g.projectiles.length,0);assert.equal(g.combatFields.length,1);
-  stepFields(g,.01);assert.equal(g.player.hp,53);g.player.x=1800;stepFields(g,.61);assert.equal(g.player.hp,53);
+  stepFields(g,.61);assert.equal(g.player.hp,50,'empty fields cannot heal');enemy(g,740);stepFields(g,.6);assert.equal(g.player.hp,52);g.player.x=1800;stepFields(g,.6);assert.equal(g.player.hp,52);
   stepFields(g,4);assert.equal(g.combatFields.length,0);g.player.skillCd=0;g.castSpell();g.loadRoom('moss-gallery');assert.equal(g.combatFields.length,0);
 });
 test('knight guards only the front while charging and can release after blocking',()=>{
-  const {g}=setup(3);g.player.charging=true;g.player.charge=.8;const hp=g.player.hp;g.hurt(20,750);assert.ok(Math.abs(hp-g.player.hp-7.6)<1e-8);assert.equal(g.player.charging,true);
+  const {g}=setup(3);g.player.charging=true;g.player.charge=.8;g.player.guardAge=.6;const hp=g.player.hp;g.hurt(20,750);assert.ok(Math.abs(hp-g.player.hp-7.6)<1e-8);assert.equal(g.player.charging,true);
   g.player.invuln=0;g.hurt(20,450);assert.ok(Math.abs(hp-g.player.hp-27.6)<1e-8);assert.equal(g.player.charging,false);
   g.player.charge=1;g.castSpell();assert.ok(g.pendingAttacks[0].force);assert.ok(g.player.invuln>0);
 });

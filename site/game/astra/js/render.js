@@ -120,7 +120,7 @@ export class Renderer {
     }
     if(!player){if(!a.boss&&a.hp<a.maxHp){this.round(a.x-25,a.y-h-12,50,4,2,'#293e3b60');this.round(a.x-25,a.y-h-12,50*clamp(a.hp/a.maxHp,0,1),4,2,a.color);}if(a.state==='windup'){this.text(a.committed?'◇':'!',a.x,a.y-h-23,26,a.committed?'#cf8b43':'#db7199');}if(a.broken>0){for(let k=0;k<3;k++)this.star(a.x+Math.cos(g.clock*3+k*TAU/3)*50,a.y-h-5+Math.sin(g.clock*3+k*TAU/3)*8,6,'#ffe8a5',g.clock);}}
     else{
-      if(a.charging&&a.character.classId!==3){c.save();c.globalCompositeOperation='lighter';c.strokeStyle=a.charge>=.75?'#fcf1b4':'#a3eadc';c.lineWidth=3;c.beginPath();c.arc(a.x+a.facing*40,a.y-62,15+a.charge*25,-Math.PI/2,-Math.PI/2+TAU*a.charge);c.stroke();this.star(a.x+a.facing*40,a.y-62,9+a.charge*9,'#d5ffe7',-g.clock*3);c.restore();}
+      if(a.charging&&a.character.classId!==3){c.save();c.globalCompositeOperation='lighter';c.strokeStyle=a.charge>=1?'#fcf1b4':'#a3eadc';c.lineWidth=3;c.beginPath();c.arc(a.x+a.facing*40,a.y-62,15+a.charge*25,-Math.PI/2,-Math.PI/2+TAU*a.charge);c.stroke();this.star(a.x+a.facing*40,a.y-62,9+a.charge*9,'#d5ffe7',-g.clock*3);c.restore();}
       if(a.shield>0){c.strokeStyle='#b9edda88';c.lineWidth=2;c.beginPath();c.ellipse(a.x,a.y-60,48,71,0,0,TAU);c.stroke();}
       if(g.mods.orbit){const orb=g.orbitPose();this.star(orb.x,orb.y,15,'#ffe49e',g.clock*2);}
     }

@@ -23,11 +23,13 @@ export class Input {
     window.addEventListener('keydown', e => {
       const a = keys[e.code];
       if (!a || e.target.matches('input,select,textarea')) return;
+      if(e.target.closest('.castle-map-panel')&&!['KeyM','Escape'].includes(e.code))return;
       e.preventDefault();
       if (!e.repeat) this.set(e.code, a, true);
     });
     window.addEventListener('keyup', e => {
       const a = keys[e.code];
+      if(e.target.closest('.castle-map-panel')&&!['KeyM','Escape'].includes(e.code))return;
       if (a) { e.preventDefault(); this.set(e.code, a, false); }
     });
     window.addEventListener('blur', () => this.clear());

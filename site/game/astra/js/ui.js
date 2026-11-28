@@ -1,7 +1,7 @@
 import {loadCatalog, compatibleWeapons, CLASS_NAMES, ELEMENT_NAMES, fallbackCharacters} from './catalog.js';
 import {doorStatus,getRoom,nextObjective} from './world.js';
 import {DISTRICTS} from './castle-world.js';
-import {localMapSvg} from './atlas.js';
+import {localMapSvg,mapExits,overviewRooms} from './atlas.js';
 import {BOONS, SYNERGIES, TIER_LABELS, activeSynergies, synergyHintFor} from './data.js';
 import {classKit} from './class-combat.js';
 import {encounterProfile} from './encounters.js';
@@ -10,7 +10,7 @@ const $ = id => document.getElementById(id);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pct = n => `${Math.max(0, Math.min(100, Number(n) || 0))}%`;
 const PAGE_SIZE = 24;
-const controls = character => {const kit=classKit(character);return `<div class="class-guide"><b>${kit.name} · ${kit.primary}</b><p>${kit.desc}</p></div><div class="control-grid"><span><kbd>A / D · ← / →</kbd>移动</span><span><kbd>空格 · ↓ 空格</kbd>跳跃 / 二段跳 · 下穿平台</span><span><kbd>J · ↑ J</kbd>${kit.primary} / 上挑式</span><span><kbd>↓ J</kbd>空中下坠攻击</span><span><kbd>按住 K → 松开</kbd>${kit.skill}</span><span><kbd>Shift / L</kbd>闪身 / 完美闪避</span><span><kbd>Q</kbd>${kit.ultimate}</span><span><kbd>E</kbd>互动 / 经过门扉</span><span><kbd>M</kbd>探索地图</span><span><kbd>Esc</kbd>暂停 / 返回</span></div>`;};
+const controls = character => {const kit=classKit(character);return `<div class="class-guide"><b>${kit.name} · ${kit.primary}</b><p>${kit.desc}</p><p>基础蓄满 0.75 秒 · K 轻放 / 蓄满冷却 ${kit.cooldown.join(' / ')} 秒，攻速会缩短冷却。<br>J 普攻、K 技能与 Q 终结分别使用对应祝福；持续领域也能触发命中祝福，终结伤害不回能。</p></div><div class="control-grid"><span><kbd>A / D · ← / →</kbd>移动</span><span><kbd>空格 · ↓ 空格</kbd>跳跃 / 二段跳 · 下穿平台</span><span><kbd>J · ↑ J</kbd>${kit.primary} / 上挑式</span><span><kbd>↓ J</kbd>空中下坠攻击</span><span><kbd>按住 K → 松开</kbd>${kit.skill}</span><span><kbd>Shift / L</kbd>闪身 / 完美闪避</span><span><kbd>Q</kbd>${kit.ultimate}</span><span><kbd>E</kbd>互动 / 经过门扉</span><span><kbd>M</kbd>探索地图</span><span><kbd>Esc</kbd>暂停 / 返回</span></div>`;};
 const regionNames = {forest:'翠风原野',ruins:'白金遗庭',water:'星潮水道',astral:'月影星庭'};
 
 function visitedSet(game) {
@@ -53,7 +53,7 @@ export class UI {
       }
     });
     document.addEventListener('keydown', event => {
-      if(['Enter','Space'].includes(event.code)&&event.target.matches?.('.map-node[data-action]')){event.preventDefault();this.action(event.target).catch(error=>this.failure(error));return;}
+      if(['Enter','Space'].includes(event.code)&&event.target.matches?.('.map-node[data-action],.atlas-exit[data-action]')){event.preventDefault();this.action(event.target).catch(error=>this.failure(error));return;}
       if (event.code === 'Escape' && ['library','weapons','help'].includes(this.screen)) {
         event.preventDefault();
         this.title();
@@ -136,10 +136,17 @@ export class UI {
         if (await game.resumeCheckpoint() === false) game.toTitle();
       } finally { this.busy = false; }
     } else if (action === 'map') game.toggleMap();
-    else if (action === 'atlas-room') {if(game.exploration.visited.includes(button.dataset.id)){this.mapRoom=button.dataset.id;this.map();}}
+    else if (action === 'atlas-room') {if(game.exploration.visited.includes(button.dataset.id)){this.mapRoom=button.dataset.id;this.mapView='local';this.mapMarker=null;this.map();}}
+    else if (action === 'atlas-view') {this.mapView=button.dataset.id;this.map();}
+    else if (action === 'atlas-marker') {
+      this.mapMarker=button.dataset.id;this.focusMapMarker();
+      const target=button.matches('.atlas-exit')?document.querySelector(`.atlas-exit-card[data-id="${this.mapMarker}"]`):document.querySelector('.map-paper');
+      target?.scrollIntoView({block:'nearest'});
+    }
     else if (action === 'atlas-district') {this.mapDistrict=button.dataset.id;this.map();}
-    else if (action === 'atlas-zoom') {this.mapZoom=Math.max(.6,Math.min(1.8,(this.mapZoom||1)+Number(button.dataset.step)));this.map();}
-    else if (action === 'atlas-current') {this.mapRoom=game.currentRoom.id;this.mapDistrict=game.currentRoom.district||'old';this.map();}
+    else if (action === 'atlas-zoom') {const key=this.mapView==='local'?'localZoom':'mapZoom';this[key]=Math.max(.8,Math.min(1.8,Math.round(((this[key]||1)+Number(button.dataset.step))*10)/10));this.map();}
+    else if (action === 'atlas-reset') {this[this.mapView==='local'?'localZoom':'mapZoom']=1;this.map();}
+    else if (action === 'atlas-current') {this.mapRoom=game.currentRoom.id;this.mapDistrict=game.currentRoom.district||'old';this.mapMarker=null;this.map();}
     else if (action === 'atlas-travel') game.travelTo(button.dataset.id);
     else if (action === 'build') { if (game.mode === 'playing') game.pause(); if (game.mode === 'paused') this.build(); }
     else if (action === 'pause') game.pause();
@@ -257,64 +264,102 @@ export class UI {
   mapSvg() {
     const game = this.game;
     const rooms = Array.isArray(game.rooms) ? game.rooms : Object.values(game.rooms || {});
-    if (!rooms.length) return '';
-    const visited = visitedSet(game);
-    if (game.currentRoom?.id) visited.add(game.currentRoom.id);
-    const revealed = new Set(visited);
-    for (const room of rooms) if (visited.has(room.id)) for (const door of room.doors || []) revealed.add(door.to);
-    const points = rooms.map((room,i)=>({room,x:Number(room.map?.x ?? i%5),y:Number(room.map?.y ?? Math.floor(i/5))})).filter(point=>revealed.has(point.room.id)&&(!this.mapDistrict||this.mapDistrict==='all'||(point.room.district||'old')===this.mapDistrict));
+    const points=overviewRooms(rooms,game.exploration,game.currentRoom.id,this.mapDistrict);
     if (!points.length) return '';
     const xMin = Math.min(...points.map(p=>p.x));
     const yMin = Math.min(...points.map(p=>p.y));
-    const stepX = 165, stepY = 80;
-    const width = (Math.max(...points.map(p=>p.x))-xMin)*stepX+170;
-    const height = (Math.max(...points.map(p=>p.y))-yMin)*stepY+96;
-    const byId = new Map(points.map(p=>[p.room.id,{...p,x:(p.x-xMin)*stepX+85,y:(p.y-yMin)*stepY+48}]));
-    const links = [], labels = [], nodes = [], seen = new Set();
-    for (const {room} of points) {
+    const stepX = 220, stepY = 140;
+    const width = (Math.max(...points.map(p=>p.x))-xMin)*stepX+240;
+    const height = (Math.max(...points.map(p=>p.y))-yMin)*stepY+160;
+    const byId = new Map(points.map(p=>[p.room.id,{...p,x:(p.x-xMin)*stepX+120,y:(p.y-yMin)*stepY+80}]));
+    const links = [], nodes = [], seen = new Set();
+    for (const {room,known,boundary} of points) {
       const point = byId.get(room.id);
-      if (!revealed.has(room.id)) continue;
       for (const door of room.doors || []) {
         const end = byId.get(door.to);
-        if (!end || !revealed.has(door.to)) continue;
+        if (!end || (!known&&!end.known)) continue;
         const key = [room.id,door.to].sort().join(':');
         if (seen.has(key)) continue;
         seen.add(key);
-        const status = doorStatus(door,game.exploration);
-        const middleX = (point.x+end.x)/2, middleY = (point.y+end.y)/2;
-        links.push(`<path d="M${point.x},${point.y} H${middleX} V${end.y} H${end.x}" class="${visited.has(room.id)&&visited.has(door.to)?'known':''} ${!status.open?'locked':''} ${door.shortcut?'shortcut':''}"/>`);
-        if (!status.open || door.shortcut) {
-          const label = status.open ? '捷径已通' : door.seal ? '纹章封印' : door.requires === 'wind' ? '风纹封印' : door.requires === 'break' ? '星晶封印' : '待启机关';
-          labels.push(`<g class="map-lock ${status.open?'open':''}" transform="translate(${middleX},${middleY})"><title>${esc(status.reason || '已开启的捷径')}</title><rect x="-29" y="-10" width="58" height="20" rx="5"/><text y="3">${label}</text></g>`);
-        }
+        const fighting=game.currentRoom.boss&&!game.roomState.cleared&&(room.id===game.currentRoom.id||door.to===game.currentRoom.id);
+        const status = fighting?{open:false,reason:'首领战期间无法离开，击败首领后开放。'}:doorStatus(door,game.exploration);
+        const dx=end.x-point.x,dy=end.y-point.y,middleX=(point.x+end.x)/2;
+        let path=`M${point.x},${point.y} H${middleX} V${end.y} H${end.x}`;
+        if(!dy&&Math.abs(dx)>stepX)path=`M${point.x},${point.y} Q${middleX},${point.y-115} ${end.x},${end.y}`;
+        if(!dx&&Math.abs(dy)>stepY)path=`M${point.x},${point.y} Q${point.x+160},${(point.y+end.y)/2} ${end.x},${end.y}`;
+        const adjacent=room.id===this.mapRoom||door.to===this.mapRoom;
+        links.push(`<path d="${path}" class="${known&&end.known?'known':''} ${!status.open?'locked':''} ${door.shortcut?'shortcut':''} ${adjacent?'adjacent':''}"><title>${esc(room.name)} ↔ ${esc(end.room.name)}：${esc(status.reason||(door.shortcut?'捷径已开启':'可通行'))}</title></path>`);
       }
       const current = room.id === game.currentRoom?.id;
-      const known = visited.has(room.id);
-      const saved = game.exploration?.checkpoint;
-      const checkpoint = saved === room.id || saved?.roomId === room.id || saved?.room === room.id;
-      nodes.push(`<g class="map-node ${known?'visited':''} ${current?'current':''} ${room.boss?'boss':''}" ${known?`data-action="atlas-room" data-id="${room.id}" role="button" tabindex="0" aria-label="查看${esc(room.name)}楼层"`:''} transform="translate(${point.x},${point.y})"><title>${known?esc(room.route):'尚未探索'}</title><rect x="-63" y="-28" width="126" height="56" rx="9"/><text x="0" y="-4">${known?esc(room.name):'未探索区域'}</text><text class="map-marker" x="0" y="15">${current?'◆ 当前位置':checkpoint?'✧ 休息点':known?esc(encounterProfile(room).label.split(' · ')[0]):'？'}</text></g>`);
+      const checkpoint=game.exploration.lamps?.includes(room.id);
+      const caption=current?'● 你在这里':boundary?'↗ '+(room.districtName||'原野与中枢'):!known?'？ 尚未踏入':checkpoint?'✧ 已点亮归航灯':room.boss?'首领区域':room.seal?'纹章守卫':'已探索 · 点击看楼层';
+      nodes.push(`<g class="map-node ${known?'visited':''} ${current?'current':''} ${room.id===this.mapRoom?'selected':''} ${boundary?'boundary':''} ${room.boss?'boss':''}" data-room="${room.id}" ${known?`data-action="atlas-room" data-id="${room.id}" role="button" tabindex="0" aria-label="查看${esc(room.name)}楼层"`:''} transform="translate(${point.x},${point.y})"><title>${known?esc(room.route):'尚未探索，仅显示入口连接'}</title><rect x="-83" y="-36" width="166" height="72" rx="12"/><text x="0" y="-6">${known?esc(room.name):boundary?esc(room.districtName||'原野与中枢')+'入口':'未探索区域'}</text><text class="map-marker" x="0" y="19">${esc(caption)}</text></g>`);
     }
-    return `<svg class="world-map" style="width:${width*(this.mapZoom||1)}px;height:${height*(this.mapZoom||1)}px" viewBox="0 0 ${width} ${height}" role="group" aria-label="互联区域探索地图，可点击已探索区域"><g class="map-links">${links.join('')}</g>${labels.join('')}${nodes.join('')}</svg>`;
+    return `<svg class="world-map" style="width:${width*(this.mapZoom||1)}px;height:${height*(this.mapZoom||1)}px" viewBox="0 0 ${width} ${height}" role="group" aria-label="区域连接图，点击已探索区域查看楼层"><g class="map-links">${links.join('')}</g>${nodes.join('')}</svg>`;
   }
 
   map() {
-    if(this.screen!=='map'){this.mapRoom=this.game.currentRoom.id;this.mapDistrict=this.game.currentRoom.district||'old';}
+    const opening=this.screen!=='map';
+    if(opening){this.mapRoom=this.game.currentRoom.id;this.mapDistrict=this.game.currentRoom.district||'old';this.mapView='local';this.mapMarker=null;}
+    const active=document.activeElement?.closest('[data-action]');
+    const focusAction=active?.dataset.action,focusId=active?.dataset.id,focusStep=active?.dataset.step;
     this.screen = 'map';
     const game = this.game;
     const total = Array.isArray(game.rooms) ? game.rooms.length : Object.keys(game.rooms || {}).length;
     const visited = visitedSet(game);
-    const selected=getRoom(this.mapRoom)||game.currentRoom,state=game.exploration.rooms[selected.id];
+    const current=this.mapRoom===game.currentRoom.id;
+    const selected=(current?game.currentRoom:getRoom(this.mapRoom))||game.currentRoom,state=game.exploration.rooms[selected.id];
     const objective=nextObjective(game.exploration);
+    const local=this.mapView==='local',zoom=(local?this.localZoom:this.mapZoom)||1;
+    const exits=mapExits(selected,state,game.exploration);
     const tabs=[['all','全城'],['old','原野与中枢'],...DISTRICTS.map(d=>[d.id,d.name])];
     const lamps=(game.exploration.lamps||[]).map(id=>{const r=getRoom(id),reason=game.travelStatus(id);return r?.rest?`<button class="atlas-lamp" data-action="atlas-travel" data-id="${id}" ${reason?'disabled':''} title="${esc(reason||'传送至'+r.rest.name)}">✧ ${esc(r.rest.name)}</button>`:'';}).join('');
-    this.panel(`<div class="library-heading"><div><div class="panel-topline">星间舆图 · 城堡漫游</div><h2>${esc(game.currentRoom.name)}</h2><p class="panel-sub">已探索 ${visited.size} / ${total} 区域 · ${esc(objective)}</p></div><button class="secondary" data-action="map"><kbd>M</kbd> 继续探索</button></div>
-      <div class="seal-strip">${DISTRICTS.map(d=>`<span class="${game.exploration.flags[d.seal]?'lit':''}">${game.exploration.flags[d.seal]?'✦':'◇'} ${d.sealName}</span>`).join('')}</div>
-      <div class="atlas-layout"><section class="atlas-detail"><div class="atlas-caption"><b>${esc(selected.name)} · 楼层</b><button data-action="atlas-current">定位当前区域</button></div>${localMapSvg(selected,state,game.exploration,selected.id===game.currentRoom.id?game.player:null)}<p>粉色为当前位置 · 灯：归航灯 · 印：纹章 · 宝：秘藏<br>浅色为已勘探范围，灰色等待探索。↓ + 空格穿过脚下平台。</p></section>
-      <section class="atlas-overview"><div class="atlas-tabs">${tabs.map(([id,name])=>`<button data-action="atlas-district" data-id="${id}" class="${this.mapDistrict===id?'active':''}">${name}</button>`).join('')}</div><div class="atlas-zoom"><span>拖动滚动条浏览 · 点击区域查看楼层</span><button data-action="atlas-zoom" data-step="-.2" aria-label="缩小总图">−</button><button data-action="atlas-zoom" data-step=".2" aria-label="放大总图">＋</button></div><div class="map-paper" tabindex="0" aria-label="可滚动城堡总图">${this.mapSvg()||'<p class="atlas-unknown">尚未发现这个分区的入口。</p>'}</div></section></div>
-      <div class="atlas-travel"><b>归航灯之间的旅途</b><span>${game.currentRoom.rest&&game.exploration.lamps?.includes(game.currentRoom.id)&&Math.hypot(game.player.x-game.currentRoom.rest.x,game.player.y-game.currentRoom.rest.y)<130?'灯火附近安全时，可选择目的地。':'靠近已点亮的归航灯，再打开地图传送。'}</span><div>${lamps||'<small>先在归航灯旁按 E 点亮灯火。</small>'}</div></div>
-      <p class="panel-footnote">${game.exploration.legacyRoutes?'旧旅程已保留原有主路通行权限；六座新城仍可自由探索。':'纹章守卫掌管主路封印。守望者授予三段跳，巨像授予破障冲刺。'} 捷径为永久开启，已击败的敌人与已领取的秘藏不会刷新。</p>`,true,'map-panel castle-map-panel');
-    const paper=document.querySelector('.map-paper'),node=paper?.querySelector(`.map-node[data-id="${this.mapRoom}"]`)||paper?.querySelector('.map-node.current');
-    if(node){const a=node.getBoundingClientRect(),b=paper.getBoundingClientRect();paper.scrollLeft+=a.x-b.x-(paper.clientWidth-a.width)/2;paper.scrollTop+=a.y-b.y-(paper.clientHeight-a.height)/2;}
+    const exitList=exits.map(({door,number,open,reason,position})=>`<button class="atlas-exit-card ${open?'open':'locked'}" data-action="atlas-marker" data-id="${number}" aria-pressed="${String(this.mapMarker)===String(number)}"><span class="atlas-exit-number">${number}</span><span><b>${esc(door.label)}</b><small>${position} · ${open?(door.shortcut?'捷径已开启':'可通行'):'暂未开放'}</small><em>${esc(open?'到达对应编号门扉，按 E 进入。':reason)}</em></span><span aria-hidden="true">${open?'↗':'×'}</span></button>`).join('');
+    this.panel(`<header class="atlas-heading"><div><span class="panel-topline">星间舆图 · 探索已暂停</span><h2><i aria-hidden="true">●</i> ${esc(game.currentRoom.name)}</h2><p>当前位置 · 已探索 ${visited.size} / ${total} 区域</p></div><button class="secondary" data-action="map"><kbd>M / Esc</kbd> 返回冒险</button></header>
+      <div class="atlas-objective"><b>当前目标</b><span>${esc(objective)}</span></div>
+      <nav class="atlas-views" aria-label="地图类型"><button data-action="atlas-view" data-id="local" aria-pressed="${local}">楼层地图 <small>看平台与出口</small></button><button data-action="atlas-view" data-id="world" aria-pressed="${!local}">区域路线 <small>看各区域连接</small></button></nav>
+      <section class="atlas-content"><div class="atlas-toolbar"><div><h3>${local?esc(selected.name)+' · 楼层':esc(tabs.find(([id])=>id===this.mapDistrict)?.[1]||'全城')+' · 区域路线'}</h3><p>${local?(current?'按实际场景的左右和高低绘制。点击编号，查看出口说明。':'正在查看已探索区域；当前位置仍在'+esc(game.currentRoom.name)+'。'):'连线表示门扉连接，实际出口位置请查看楼层地图。'}</p></div><button data-action="atlas-current">◎ 定位当前位置</button></div>
+      ${!local?`<nav class="atlas-tabs" aria-label="城堡分区">${tabs.map(([id,name])=>`<button data-action="atlas-district" data-id="${id}" aria-pressed="${this.mapDistrict===id}">${name}</button>`).join('')}</nav>`:''}
+      <div class="atlas-workspace ${local?'is-local':'is-world'}"><div class="atlas-canvas-section"><div class="atlas-zoom"><span>拖动画布浏览 · 触屏可滑动</span><button data-action="atlas-zoom" data-step="-.2" aria-label="缩小地图" ${zoom<=.8?'disabled':''}>−</button><button data-action="atlas-reset" aria-label="重置地图缩放">${Math.round(zoom*100)}%</button><button data-action="atlas-zoom" data-step=".2" aria-label="放大地图" ${zoom>=1.8?'disabled':''}>＋</button></div>
+      <div class="map-paper ${local?'local-paper':'world-paper'}" tabindex="0" role="region" aria-label="${local?'可滚动楼层地图':'可滚动区域路线图'}">${local?localMapSvg(selected,state,game.exploration,current?game.player:null,this.localZoom||1):this.mapSvg()||'<p class="atlas-unknown">尚未发现这个分区的入口。可先返回当前位置继续探索。</p>'}</div>
+      <div class="atlas-legend" aria-label="地图图例">${local?'<span><i class="here">▶</i>你在这里</span><span><i class="exit">1</i>可通行出口</span><span><i class="locked">2</i>封印出口</span><span><i class="lamp">灯</i>归航灯</span><span><i class="seal">印</i>纹章</span><span><i class="switch">机</i>机关</span><span><i class="treasure">宝</i>秘藏</span><span><i class="moving"></i>移动平台</span><span><i class="hazard"></i>危险地面</span><span><i class="fog"></i>未勘探</span>':'<span><i class="here">●</i>当前位置</span><span><i class="known"></i>已探索区域</span><span><i class="fog"></i>未探索区域</span><span><i class="passage"></i>可通行</span><span><i class="blocked"></i>仍有封印</span><span><i class="boundary">↗</i>跨分区入口</span>'}</div></div>
+      ${local?`<aside class="atlas-exits" aria-label="出口与通行条件"><h3>从这里可以去哪</h3><p>编号与楼层图一一对应</p><div>${exitList||'<p class="atlas-empty">还没有发现出口。沿浅色区域继续探索，靠近门扉后会记录在地图上。</p>'}</div>${exits.length<selected.doors.length?`<p class="atlas-unseen">还有 ${selected.doors.length-exits.length} 处出口尚未勘探。</p>`:''}<p class="atlas-tip">浅色是已勘探范围，灰色部分尚未走近。<br>下穿平台：↓ + 空格。</p></aside>`:''}</div></section>
+      <details class="atlas-progress"><summary>纹章进度与归航灯传送</summary><div class="seal-strip">${DISTRICTS.map(d=>`<span class="${game.exploration.flags[d.seal]?'lit':''}">${game.exploration.flags[d.seal]?'✦':'◇'} ${d.sealName}</span>`).join('')}</div><div class="atlas-travel"><b>归航灯传送</b><p>靠近已点亮的归航灯，并击退附近敌人后，可选择目的地。</p><div>${lamps||'<small>在归航灯旁按 E 点亮第一盏灯。</small>'}</div></div></details>`,true,'map-panel castle-map-panel');
+    $('stage').dataset.screen='map';
+    const panel=document.querySelector('.castle-map-panel');panel.setAttribute('aria-label','探索地图');
+    const paper=panel.querySelector('.map-paper');
+    const node=local?paper.querySelector('.atlas-player')||paper.querySelector('.atlas-exit'):paper.querySelector('.map-node.selected')||paper.querySelector('.map-node.current');
+    this.centerMapNode(node);
+    this.bindMapPan(paper);
+    if(local&&this.mapMarker)this.focusMapMarker();
+    const restore=[...panel.querySelectorAll('[data-action]')].find(button=>button.dataset.action===focusAction&&button.dataset.id===focusId&&button.dataset.step===focusStep);
+    (opening?panel.querySelector('[data-action="map"]'):restore||panel.querySelector(`[data-action="atlas-view"][data-id="${this.mapView}"]`))?.focus({preventScroll:true});
+  }
+
+  centerMapNode(node){
+    const paper=node?.closest('.map-paper');if(!paper)return;
+    const a=node.getBoundingClientRect(),b=paper.getBoundingClientRect();
+    paper.scrollLeft+=a.x-b.x-(paper.clientWidth-a.width)/2;
+    paper.scrollTop+=a.y-b.y-(paper.clientHeight-a.height)/2;
+  }
+
+  focusMapMarker(){
+    const panel=document.querySelector('.castle-map-panel');if(!panel)return;
+    for(const node of panel.querySelectorAll('[data-action="atlas-marker"]')){
+      const selected=node.dataset.id===String(this.mapMarker);node.classList.toggle('selected',selected);node.setAttribute('aria-pressed',String(selected));
+    }
+    this.centerMapNode(panel.querySelector(`.atlas-exit[data-id="${this.mapMarker}"]`));
+  }
+
+  bindMapPan(paper){
+    let drag=null;
+    paper.addEventListener('pointerdown',event=>{
+      if(event.pointerType!=='mouse'||event.button!==0||event.target.closest('[data-action]'))return;
+      drag={x:event.clientX,y:event.clientY,left:paper.scrollLeft,top:paper.scrollTop};
+      paper.setPointerCapture(event.pointerId);paper.classList.add('dragging');event.preventDefault();paper.focus({preventScroll:true});
+    });
+    paper.addEventListener('pointermove',event=>{if(drag){paper.scrollLeft=drag.left+drag.x-event.clientX;paper.scrollTop=drag.top+drag.y-event.clientY;}});
+    for(const type of ['pointerup','pointercancel','lostpointercapture'])paper.addEventListener(type,()=>{drag=null;paper.classList.remove('dragging');});
   }
 
   end(victory) {
@@ -352,7 +397,7 @@ export class UI {
       $('hud-traits').innerHTML = [character?.classIcon,character?.elementIcon].filter(Boolean).map(src=>`<img src="${esc(src)}" alt="">`).join('');
       $('hud-traits').title = `${character?.className || ''} · ${character?.elementName || ''}`;
       const kit=classKit(character),slots=document.querySelectorAll('.skill-strip>span');
-      slots[0].innerHTML=`<kbd>J</kbd>${kit.primary}`;slots[1].innerHTML=`<kbd>K</kbd>${kit.skill}`;
+      slots[0].innerHTML=`<kbd>J</kbd>${kit.primary}`;slots[1].innerHTML=`<kbd>K</kbd><b>${kit.skill}</b>`;
       $('ult-slot').title=kit.ultimate;slots[1].title=kit.desc;
       document.querySelector('[data-input="attack"]').textContent=['连斩','连射','圣铃','突刺','投瓶'][character?.classId||0];
       document.querySelector('[data-input="spell"]').textContent=['剑气','彗弹','祈愿','盾卫','炼成'][character?.classId||0];
@@ -376,6 +421,13 @@ export class UI {
     $('combo-track').style.width = pct((player.comboTimer || 0)/3.5*100);
     for (const key of ['blade','star','flow']) document.querySelector(`[data-mark="${key}"]`)?.classList.toggle('active',Boolean(player.marks?.[key]));
     $('dash-slot').querySelector('b').textContent = player.dashCd > .1 ? `${player.dashCd.toFixed(1)} 秒` : '闪身';
+    const kit=classKit(character),skill=document.querySelector('.skill-strip>span:nth-child(2)'),touchSkill=document.querySelector('[data-input="spell"]');
+    const ready=player.charging&&player.charge>=1;
+    const status=player.skillCd>.05?`冷却 ${player.skillCd.toFixed(1)} 秒`:player.charging?(ready?'蓄满 · 松开释放':`蓄力 ${Math.floor(player.charge*100)}%`):kit.skill;
+    skill.querySelector('b').textContent=status;skill.classList.toggle('ready',ready);skill.classList.toggle('cooling',player.skillCd>.05);
+    touchSkill.textContent=player.skillCd>.05?`${player.skillCd.toFixed(1)}s`:player.charging?(ready?'释放':`${Math.floor(player.charge*100)}%`):['剑气','彗弹','祈愿','盾卫','炼成'][character.classId||0];
+    touchSkill.classList.toggle('ready',ready);
+    $('class-state').textContent=player.swordTime>0?`剑势 ${player.swordTime.toFixed(1)}秒 · 下次剑气 +25%`:player.guardCounter>0?`反击 ${player.guardCounter.toFixed(1)}秒 · 冲锋 +35%`:'';
     $('ult-slot').classList.toggle('ready',energy>=100);
     $('ult-slot').querySelector('b').textContent = classKit(character).ultimate+(energy>=100?' ✦':'');
     const interaction = game.interaction;

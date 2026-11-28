@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {WORLD_ROOMS,getRoom,createExploration,migrateExploration,doorStatus,unlockBoss} from '../js/world.js';
 import {CASTLE_ROOMS,DISTRICTS} from '../js/castle-world.js';
-import {surveyRoom,surveyed,localMapSvg} from '../js/atlas.js';
+import {surveyRoom,surveyed,localMapSvg,mapExits,overviewRooms} from '../js/atlas.js';
 import {visibleTerrain,TILE_LIMIT} from '../js/terrain-cache.js';
 import {landOnPlatforms,lerp} from '../js/math.js';
 import {SCENERY_ASSETS} from '../assets/scenery/manifest.js';
@@ -23,6 +23,40 @@ function fullGeometryJump(from,to,room,surfaces,drop=false){
     if(body.grounded)return body.y===to.y&&body.x>=to.x-10&&body.x<=to.x+to.w+10;
   }return false;
 }
+
+test('exit numbers stay attached to authored doors as new survey cells appear',()=>{
+  const room=getRoom('rose-hall'),state={survey:[]},exploration=createExploration(),last=room.doors.at(-1);
+  surveyRoom(state,room,last.x-80,last.y-80,160,160);
+  const before=mapExits(room,state,exploration),number=before.find(e=>e.door.id===last.id).number;
+  surveyRoom(state,room,0,0,room.width,room.height);
+  const after=mapExits(room,state,exploration);
+  assert.equal(after.length,room.doors.length);assert.equal(after.find(e=>e.door.id===last.id).number,number);
+  assert.equal(number,room.doors.length);
+});
+test('local maps expose real lock reasons and never advertise an exit during an uncleared boss fight',()=>{
+  const exploration=createExploration();
+  for(const id of ['rose-entry','root-sanctum']){
+    const room=getRoom(id),state={cleared:false};surveyRoom(state,room,0,0,room.width,room.height);
+    const exits=mapExits(room,state,exploration);
+    for(const exit of exits){
+      if(room.boss){assert.equal(exit.open,false);assert.match(exit.reason,/首领/);}
+      else assert.equal(exit.open,doorStatus(exit.door,exploration).open);
+      if(!exit.open)assert.ok(exit.reason.length>0);
+    }
+    const svg=localMapSvg(room,state,exploration,{x:170,y:room.ground,facing:-1});
+    assert.match(svg,/你在这里/);assert.match(svg,/scale\(-1 1\)/);
+    assert.equal((svg.match(/class="atlas-exit /g)||[]).length,exits.length);
+  }
+});
+test('district routes keep compact adjacent entrances without revealing rooms beyond exploration',()=>{
+  const exploration=createExploration();exploration.visited=['dawn-gate','rose-entry'];
+  const points=overviewRooms(WORLD_ROOMS,exploration,'rose-entry','rose'),inside=points.filter(p=>!p.boundary);
+  assert.ok(points.some(p=>p.room.id==='moss-gallery'&&p.boundary));
+  assert.ok(!points.some(p=>p.room.id==='eclipse-throne'));
+  for(const p of points.filter(p=>p.boundary))assert.ok(p.x>=Math.min(...inside.map(a=>a.x))-1&&p.x<=Math.max(...inside.map(a=>a.x))+1);
+  assert.equal(new Set(points.map(p=>`${p.x},${p.y}`)).size,points.length);
+  assert.deepEqual(exploration.visited,['dawn-gate','rose-entry'],'rendering cannot modify exploration');
+});
 
 test('all six castle layouts are traversable with every actual floor collider enabled',()=>{
   for(const room of CASTLE_ROOMS.filter(r=>r.district==='rose')){

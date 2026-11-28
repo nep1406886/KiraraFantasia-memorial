@@ -717,8 +717,9 @@ test('weapon haste shortens both slash and charged or uncharged spell cooldowns'
   game.weapon = { profile: { haste: .2 } };
   game.mods.haste = .15;
   Object.assign(game.player, { attackCd: 0, skillCd: 0, chainTimer: 0 });
-  game.slash(); game.castSpell();
+  game.slash();
   assert.ok(Math.abs(game.player.attackCd - slashBaseline / 1.35) < 1e-10);
+  game.castSpell();
   assert.ok(Math.abs(game.player.skillCd - spellBaseline / 1.35) < 1e-10);
   game.player.skillCd = 0; game.player.charge = 1; game.castSpell();
   assert.ok(Math.abs(game.player.skillCd - chargedBaseline / 1.35) < 1e-10);
@@ -855,7 +856,7 @@ test('aegis grants its immediate shield through reward selection and adds a reso
 test('stellar encore increases ultimate damage and returns energy even with no targets', () => {
   const { game } = makeGame();build(game,'stellar-encore');
   const e=trainingTarget(game,game.player.x+100);game.player.energy=100;game.ultimate();
-  assert.equal(e.maxHp-e.hp,297);assert.equal(game.player.energy,23);
+  assert.equal(e.maxHp-e.hp,356);assert.equal(game.player.energy,20);
   game.enemies=[];game.player.energy=100;game.ultimate();assert.equal(game.player.energy,20);
 });
 
@@ -909,7 +910,7 @@ test('gale echo fires on the fourth primary hit and supplies its knockback once'
 test('finale aria fires three additional strikes and refreshes dash and spell cooldowns', () => {
   const { game } = makeGame();build(game,'night-spark','stellar-encore');
   const e=trainingTarget(game,game.player.x+100);game.player.energy=100;game.player.dashCd=.8;
-  game.ultimate();assert.equal(e.maxHp-e.hp,297+105);
+  game.ultimate();assert.equal(e.maxHp-e.hp,356+141);
   assert.equal(game.player.dashCd,0);assert.equal(game.player.skillCd,0);
   assert.equal(game.effects.filter(f=>f.type==='pillar').length,3);
 });

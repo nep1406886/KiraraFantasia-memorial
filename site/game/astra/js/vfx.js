@@ -34,7 +34,7 @@ export function drawEffect(renderer,f){
     // Solid cells face the threat; smaller trailing motes stay near the body.
     for(const [x,y] of [[17,0],[17,-28],[17,28],[-3,-14],[-3,14],[37,-14],[37,14]]){
       c.beginPath();for(let i=0;i<6;i++){const a=i*TAU/6,px=x+Math.cos(a)*11,py=y+Math.sin(a)*15;i?c.lineTo(px,py):c.moveTo(px,py);}c.closePath();
-      c.fillStyle='#b5e9e970';c.strokeStyle=f.charge>=.75?'#fff0bf':'#e7fff8';c.lineWidth=2;c.fill();c.stroke();
+      c.fillStyle='#b5e9e970';c.strokeStyle=f.charge>=1?'#fff0bf':'#e7fff8';c.lineWidth=2;c.fill();c.stroke();
     }
     for(const y of [-32,0,32])renderer.star(-25,y,3,'#e5fff9',0);
     if(f.phase==='block'){c.strokeStyle='#fff5cc';c.lineWidth=3*fade;c.beginPath();c.ellipse(32,0,12+p*20,48+p*18,0,-Math.PI/2,Math.PI/2);c.stroke();}
