@@ -1,7 +1,7 @@
 import { DECK_SIZE, UNIT_RULES } from '../data/campaign.js';
 import { LoadoutState, STANDARD_DECK, cleanDeck, filterCards, teamSummary } from './loadout-state.js';
 
-const PAGE_SIZE = 24;
+const PAGE_SIZE = 36;
 const KEY = 'etowaria-defense.loadouts.v1';
 const make = (tag, className, text) => {
     const el = document.createElement(tag); el.className = className;
@@ -22,10 +22,8 @@ export class Loadout {
             if (data) { this.favorites = new Set(cleanFavorites(data.favorites)); this.presets = [0, 1, 2].map(i => cleanDeck(data.presets?.[i])); }
         } catch { /* Browsing remains available without storage. */ }
         host.classList.add('loadout');
-        this.scrollHost = host.closest('.campaign-map');
         host.innerHTML = `
           <header class="loadout-head"><div><span class="loadout-eyebrow">出发准备 · 阵容工坊</span><h3 data-loadout="title">无尽巡守</h3></div><p data-loadout="coverage"></p><button class="native-button compact" data-action="deck-back">返回选关</button></header>
-          <div class="loadout-body">
             <aside class="loadout-team" aria-label="本次出战阵容">
               <header class="loadout-team-head"><h4>出战阵容 <span data-role="deck-count"></span></h4><button type="button" class="text-button" data-loadout="presets">预设与建议</button></header>
               <div class="loadout-slots" data-role="deck-chosen"></div>
@@ -42,11 +40,13 @@ export class Loadout {
             </div><div class="loadout-scroll"><div class="loadout-grid" data-role="deck-grid"></div><p class="loadout-empty" data-loadout="empty" hidden>没有找到符合条件的伙伴。可以重置筛选，或试试作品名。</p></div>
             <nav class="loadout-pagination" aria-label="角色目录底部翻页"><button type="button" data-page-step="-1">← 上一页</button><span data-loadout="page"></span><button type="button" data-page-step="1">下一页 →</button></nav>
             <details class="loadout-presets"><summary>推荐阵容、我的预设与搭配建议</summary><div class="loadout-summary" data-loadout="summary"></div><p data-loadout="preset-message" role="status"></p><div data-loadout="recommended"></div><div class="loadout-saves" data-loadout="saves"></div></details>
-          </section></div>
+          </section>
           <footer class="loadout-departure"><div class="loadout-departure-copy"><p data-loadout="checkpoint"></p><small data-loadout="selection" role="status"></small></div><div class="loadout-departure-actions"><button class="text-button" data-loadout="undo" disabled>撤销</button><button class="native-button compact" data-action="endless-resume" hidden>继续上次巡守</button><button class="native-button primary" data-action="deck-start">开始布阵 →</button></div></footer>
           `;
         this.get = name => host.querySelector(`[data-loadout="${name}"]`);
         this.role = name => host.querySelector(`[data-role="${name}"]`);
+        // Only the catalogue scrolls; the party and departure remain in normal grid rows.
+        this.scrollHost = host.querySelector('.loadout-library');
         this.input = host.querySelector('input');
         this.filterMenu = host.querySelector('.loadout-filter-menu');
         this.get('filter-done').addEventListener('click', () => {
@@ -107,17 +107,8 @@ export class Loadout {
                 event.preventDefault(); event.stopPropagation(); this.cancelEdit(); this.role('deck-chosen').querySelector('button')?.focus({ preventScroll: true });
             }
         });
-        // Text scaling and checkpoint buttons may change the space needed at both edges.
-        this.resizeObserver = new ResizeObserver(() => {
-            host.style.setProperty('--loadout-footer-height', `${host.querySelector('.loadout-departure').offsetHeight}px`);
-            this.scrollHost?.style.setProperty('--loadout-footer-height', `${host.querySelector('.loadout-departure').offsetHeight}px`);
-            this.scrollHost?.style.setProperty('--loadout-team-height', `${host.querySelector('.loadout-team').offsetHeight}px`);
-        });
-        this.resizeObserver.observe(host.querySelector('.loadout-departure'));
-        this.resizeObserver.observe(host.querySelector('.loadout-team'));
     }
     cancelEdit() { this.state.cancel(); this.renderTeam(); this.syncCards(); }
-    dispose() { this.resizeObserver.disconnect(); }
     persist() {
         try {
             if (!this.storage) throw new Error('Storage unavailable');
@@ -196,7 +187,8 @@ export class Loadout {
             const button = make('button', 'deck-card'); button.dataset.card = id;
             button.setAttribute('aria-label', `${rule.name}，${unit ? unit.className + '，' + unit.elementName + '，' : ''}${rule.role}，费用${rule.cost}`);
             const art = make('span', 'loadout-art'); art.append(this.art(id));
-            button.append(art, make('b', 'loadout-cost', `${rule.cost} 应援`), make('strong', 'loadout-name', rule.name),
+            const cost = make('b', 'loadout-cost', rule.cost); cost.title = `${rule.cost} 应援`;
+            button.append(art, cost, make('strong', 'loadout-name', rule.name),
                 make('span', 'loadout-role', rule.role),
                 make('span', 'loadout-work', unit?.work || '守望设施'), make('span', 'loadout-add'));
             button.title = `${rule.name} · ${unit?.work || '守望设施'} · ${rule.help}`;
@@ -208,7 +200,8 @@ export class Loadout {
                 favorite.textContent = this.favorites.has(id) ? '★' : '☆'; favorite.setAttribute('aria-pressed', String(this.favorites.has(id)));
                 if (this.onlyFavorites) this.refreshFilter();
             });
-            const inspect = make('button', 'loadout-inspect', unit ? '战术与卡面 ↗' : '使用说明 ↗');
+            const inspect = make('button', 'loadout-inspect', '详情');
+            inspect.title = unit ? '战术与卡面' : '使用说明';
             inspect.setAttribute('aria-label', `查看${rule.name}的战术与资料`);
             inspect.addEventListener('click', () => this.inspect(id));
             const actions = make('div', 'loadout-card-tools'); actions.append(inspect, favorite);

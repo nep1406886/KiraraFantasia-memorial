@@ -67,7 +67,7 @@ async function openCampaign(mode) {
     const epoch = state.epoch;
     try {
         if (!campaign) {
-            const { Campaign } = await import("./campaign.js");
+            const { Campaign } = await import("./campaign.js?v=20261129-1");
             if (epoch !== state.epoch) { return; }
             campaign = new Campaign({ host: $("campaign-screen"), catalogue: state.catalogue, audio,
                 manualClock: REVIEW_CLOCK, onSettings: openSettings,

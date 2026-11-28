@@ -10,7 +10,7 @@ import { ICONS } from "./icons.js";
 import { captureEnemyIcon, loadEnemyIcons, storeEnemyIcons } from "../render/enemy-icons.js";
 // 纸面骨架屏：进关载入卡的占位骨条，与观察模式载入卡共用 load-shell 的样式契约。
 import { loadBones } from "./load-shell.js";
-import { Loadout } from './loadout.js';
+import { Loadout } from './loadout.js?v=20261129-1';
 import { STANDARD_DECK, filterCards } from './loadout-state.js';
 
 // 战斗模块在进入关卡时按需加载；模块系统自己会缓存，这里只收敛
@@ -1885,7 +1885,6 @@ export class Campaign {
     dispose() {
         if (this.disposed) { return; }
         this.disposed = true; this.releaseBattle();
-        this.loadout.dispose();
         clearTimeout(this.noticeTimer);
         clearTimeout(this.milestoneTimer);
         window.removeEventListener("resize", this.onResize);

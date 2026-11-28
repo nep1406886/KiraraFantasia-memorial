@@ -41,47 +41,52 @@ def main():
             page.goto(URL)
             page.locator('#start-endless:enabled').click(timeout=60000)
             page.locator('.deck-card').first.wait_for()
-            check('24 cards per page retain the full roster', page.locator('.deck-card').count()==24 and page.locator('[data-loadout="page-select"] option').count()==29)
+            check('36 cards per page retain the full roster', page.locator('.deck-card').count()==36 and page.locator('[data-loadout="page-select"] option').count()==20)
             check('party and catalogue share one screen with no lineup dialog', page.locator('.loadout-team').is_visible() and page.locator('.loadout-library').is_visible() and page.locator('.loadout-team-dialog').count()==0)
-            for width,height in [(1440,900),(1280,720),(1024,768),(820,1180),(768,1024),(390,844),(360,640),(320,568),(844,390),(568,320),(1024,400)]:
+            for width,height in [(1684,930),(1440,900),(1280,720),(1024,768),(820,1180),(768,1024),(390,844),(360,640),(320,568),(844,390),(568,320),(1024,400)]:
                 page.set_viewport_size({'width':width,'height':height})
-                page.locator('.campaign-map').evaluate('(n)=>n.scrollTop=0')
+                page.locator('.loadout-library').evaluate('(n)=>n.scrollTop=0')
                 page.wait_for_timeout(80)
                 page.screenshot(path=str(OUT/f'overview-{width}x{height}.png'))
+                party_top=page.locator('.loadout-team').bounding_box()
+                check(f'first card is usable on entry {width}x{height}',usable(page.locator('.deck-card').first))
                 page.locator('.loadout-entry').first.evaluate('(n)=>n.scrollIntoView({block:"start"})')
                 layout = page.evaluate("""() => {
-                    const map=document.querySelector('.campaign-map'), grid=document.querySelector('.loadout-grid');
+                    const map=document.querySelector('.loadout-library'), grid=document.querySelector('.loadout-grid');
                     const c=document.querySelector('.loadout-entry').getBoundingClientRect(), team=document.querySelector('.loadout-team').getBoundingClientRect();
                     const footer=document.querySelector('.loadout-departure').getBoundingClientRect();
                     const cards=[...grid.children].map(n=>n.getBoundingClientRect());
                     return {width:c.width,height:c.height,art:document.querySelector('.loadout-art .facility-image').getBoundingClientRect().width,
                         font:parseFloat(getComputedStyle(document.querySelector('.loadout-name')).fontSize),
                         columns:getComputedStyle(grid).gridTemplateColumns.split(' ').length,
-                        visible:cards.filter(r=>r.bottom>Math.max(0,innerWidth<980||innerHeight<=540?team.bottom:0)&&r.y<footer.y).length,
+                        visible:cards.filter(r=>r.y>=team.bottom&&r.bottom<=footer.y).length,
                         overflow:document.body.scrollWidth>innerWidth||map.scrollWidth>map.clientWidth+1,
                         teamHeight:team.height,cardTop:c.y,footerTop:footer.y};
                 }""")
                 report['layouts'].append({'viewport':[width,height],**layout})
-                check(f'dense readable cards {width}x{height}', layout['columns']>=2 and layout['width']>=136 and layout['height']<=230 and layout['art']>=52 and layout['font']>=14 and not layout['overflow'],layout)
+                check(f'dense readable cards {width}x{height}', layout['columns']>=2 and layout['width']>=136 and layout['height']<=120 and layout['art']>=40 and layout['font']>=14 and not layout['overflow'],layout)
+                check(f'cost and selection labels never overlap {width}x{height}',page.locator('.deck-card').evaluate_all('''cards=>cards.every(n=>n.querySelector('.loadout-cost').getBoundingClientRect().right+2<=n.querySelector('.loadout-add').getBoundingClientRect().left)'''))
                 if width==1440:
-                    check('wide catalogue displays five columns and at least fifteen cards',layout['columns']>=5 and layout['visible']>=15,layout)
+                    check('wide catalogue displays six columns and at least twenty-four whole cards',layout['columns']>=6 and layout['visible']>=24,layout)
+                check(f'party stays in the same top row while browsing {width}x{height}',page.locator('.loadout-team').bounding_box()==party_top and layout['cardTop']>=party_top['y']+party_top['height'])
                 check(f'all eight party positions stay usable beside browsing {width}x{height}', all(usable(page.locator(f'[data-slot-focus="slot-{i}"]')) for i in range(8)))
                 check(f'departure stays usable {width}x{height}',usable(page.locator('[data-action="deck-start"]')))
                 page.screenshot(path=str(OUT/f'catalogue-{width}x{height}.png'))
                 page.locator('.loadout-inspect').last.scroll_into_view_if_needed()
                 check(f'last card tools clear fixed elements {width}x{height}',usable(page.locator('.loadout-inspect').last))
                 check(f'party remains reachable at the end of a page {width}x{height}', all(usable(page.locator(f'[data-slot-focus="slot-{i}"]')) for i in range(8)))
+                check(f'scroll never moves the party or outer page {width}x{height}',page.locator('.loadout-team').bounding_box()==party_top and page.locator('.campaign-map').evaluate('(n)=>n.scrollTop')==0)
                 original=page.evaluate(DECK)
                 candidate=page.locator('.deck-card[aria-pressed="false"]').first
                 selected=candidate.get_attribute('data-card')
                 candidate=page.locator(f'.deck-card[data-card="{selected}"]')
                 candidate.scroll_into_view_if_needed()
                 candidate.click()
-                position=page.locator('.campaign-map').evaluate('(n)=>n.scrollTop')
+                position=page.locator('.loadout-library').evaluate('(n)=>n.scrollTop')
                 check(f'choosing a candidate leaves both surfaces visible {width}x{height}',page.locator('dialog:modal').count()==0 and page.evaluate(DECK)==original and page.evaluate('__defense.campaign.loadout.state.pending')==selected)
                 click_visible(page.locator('[data-slot-focus="slot-7"]'))
                 changed=page.evaluate(DECK)
-                check(f'inline replacement preserves seven positions and browsing {width}x{height}',changed[:7]==original[:7] and changed[7]==selected and abs(page.locator('.campaign-map').evaluate('(n)=>n.scrollTop')-position)<2 and candidate.evaluate('(n)=>n===document.activeElement'))
+                check(f'inline replacement preserves seven positions and browsing {width}x{height}',changed[:7]==original[:7] and changed[7]==selected and abs(page.locator('.loadout-library').evaluate('(n)=>n.scrollTop')-position)<2 and candidate.evaluate('(n)=>n===document.activeElement'))
                 click_visible(page.locator('[data-loadout="undo"]'))
                 check(f'undo restores persisted party {width}x{height}',page.evaluate(DECK)==original and page.evaluate('__defense.campaign.save.deck')==original)
                 click_visible(page.locator('[data-slot-focus="slot-1"]'))
@@ -92,6 +97,15 @@ def main():
                 page.locator('[data-page-step="1"]').first.click()
                 check(f'paging controls remain usable {width}x{height}',page.evaluate('__defense.campaign.loadout.page')==1 and usable(page.locator('[data-loadout="page-select"]')))
                 page.locator('[data-page-step="-1"]').first.click()
+
+            for width,height in [(1440,900),(390,844)]:
+                page.set_viewport_size({'width':width,'height':height})
+                page.locator('.loadout-library').evaluate('(n)=>n.scrollTop=0')
+                top=page.locator('.loadout-team').bounding_box()
+                library=page.locator('.loadout-library').bounding_box()
+                page.mouse.move(library['x']+library['width']/2,library['y']+library['height']/2)
+                page.mouse.wheel(0,650);page.wait_for_timeout(150)
+                check(f'wheel scrolls only the catalogue {width}x{height}',page.locator('.loadout-library').evaluate('(n)=>n.scrollTop')>0 and page.locator('.loadout-team').bounding_box()==top and page.locator('.campaign-map').evaluate('(n)=>n.scrollTop')==0)
 
             page.set_viewport_size({'width':390,'height':844})
             original=page.evaluate(DECK)
@@ -126,8 +140,8 @@ def main():
             page.keyboard.press('Escape')
             check('filter Escape restores focus',page.locator('.loadout-filter-menu summary').evaluate('(n)=>n===document.activeElement'))
             page.locator('[data-loadout="reset"]').click()
-            page.locator('[data-loadout="page-select"]').select_option('28')
-            check('direct page jump reaches final cards',page.locator('.deck-card').count()==18 and page.locator('[data-page-step="1"]').first.is_disabled())
+            page.locator('[data-loadout="page-select"]').select_option('19')
+            check('direct page jump reaches final cards',page.locator('.deck-card').count()==6 and page.locator('[data-page-step="1"]').first.is_disabled())
             page.locator('[data-loadout="page-select"]').select_option('0')
             page.get_by_role('searchbox',name='搜索布阵卡牌').fill('不存在的伙伴123')
             check('empty search retains party and departure',page.locator('.loadout-empty').is_visible() and page.locator('[data-action="deck-start"]').is_enabled() and page.evaluate(DECK)==original)
