@@ -41,13 +41,11 @@ def main():
             page.locator('.loadout-favorites').click()
             check('收藏筛选只显示已收藏角色', page.locator('.loadout .deck-card').count() == 1)
             page.get_by_role('button', name='重置筛选').click()
-            page.locator('[data-loadout="manage"]').click()
-            page.locator('.loadout-presets summary').click()
+            page.locator('[data-loadout="presets"]').click()
             page.get_by_role('button', name='保存当前队伍到预设1').click()
             saved = page.evaluate('[...__defense.campaign.loadout.presets[0]]')
             check('队伍预设保存当前槽位', saved == deck)
             page.locator('.loadout-presets summary').click()
-            page.locator('[data-loadout="team-close"]').click()
             for width, height in [(1440,900),(1024,768),(390,844),(360,640),(844,390),(568,320)]:
                 page.set_viewport_size({'width':width,'height':height})
                 page.locator('.campaign-map').evaluate('(n)=>n.scrollTop=0')
@@ -57,7 +55,7 @@ def main():
                   return {viewport:[innerWidth,innerHeight],grid:r('.loadout-scroll'),card:r('.loadout-entry'),body:document.body.scrollWidth};
                 }''')
                 report['layouts'].append(layout)
-                check(f'编队布局 {width}×{height}', layout['grid']['h'] > height and layout['card']['h'] >= 250 and layout['card']['w'] >= 250 and layout['body'] <= width, layout)
+                check(f'编队布局 {width}×{height}', layout['grid']['h'] > 0 and 100 <= layout['card']['h'] <= 230 and layout['card']['w'] >= 136 and layout['body'] <= width and page.locator('.loadout-team').is_visible(), layout)
                 page.screenshot(path=str(OUT/f'loadout-{width}x{height}.png'))
             page.set_viewport_size({'width':390,'height':844})
             page.get_by_role('searchbox', name='搜索布阵卡牌').fill('后藤')
