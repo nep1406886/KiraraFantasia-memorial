@@ -1,8 +1,10 @@
 import { DefenseStage } from "./stage.js";
 import { NativeModel } from "./native-model.js";
-import { ENEMY_RULES, UNIT_RULES, TICK } from "../data/campaign.js";
-import { Battle } from "../sim/battle.js";
+import { ENEMY_RULES, UNIT_RULES, TICK } from "../data/campaign.js?v=20261129-2";
+import { Battle } from "../sim/battle.js?v=20261129-2";
 import { RangePreview } from "./range-preview.js";
+import { TerrainView } from "./terrain-view.js";
+import { TERRAIN_RULES } from "../data/terrain.js";
 import * as loader from "../../../core/loader.js";
 import { createEnemyMotion } from "../../../core/enemy-motion.js";
 import { applyAuthoredMaterials } from "../../../core/model-presentation.js";
@@ -246,8 +248,12 @@ export class BattleView {
         stage.render();
         this.range.clear();
         await stage.effects.prepare(this.enemyEffects(), 3);
+        if (this.battle.terrain?.tiles.some(tile => tile.type === "garden")) {
+            await stage.effects.prepare(["ef_btl_recover_00"], 6);
+        }
         this.options.onProgress?.(1, "原生模型与招式已就绪");
         this.markBoard();
+        this.terrainView = new TerrainView(this);
         this.ready = true;
         stage.startLoop();
         stage.render();
@@ -459,9 +465,9 @@ export class BattleView {
         material.opacity = 0;
         this.stage.environment.add(lines);
         this.board = { lines, peak: .42 };
-        if (this.level.rows === 3) {
-            this.stage.field.scale.set(7 / 9, 3 / 5, 1);
-        }
+        this.stage.field.scale.set(this.level.cols / 9, this.level.rows / 5, 1);
+        this.stage.field.position.x = this.world(0, (this.level.cols - 1) / 2).x;
+        this.stage.field.position.z = this.world((this.level.rows - 1) / 2, 0).z;
         // Gate badges sit left of column 0; enemies appear past the last column.
         this.stage.frame = { xMin: this.world(0, -1.3).x, xMax: this.world(0, this.level.cols + .95).x,
             zMin: this.world(-.5, 0).z, zMax: this.world(this.level.rows - .5, 0).z, headroom: 1.25, padBottom: .12 };
@@ -668,8 +674,11 @@ export class BattleView {
             : this.battle.canDeploy(this.selected, row, col);
         const area = this.recallMode ? null : this.range.show(UNIT_RULES[this.selected], row, col, this.level);
         if (this.recallMode) { this.range.clear(); }
+        const tile = this.battle.terrainCells[row * this.level.cols + col];
+        const terrain = TERRAIN_RULES[tile?.type];
         this.preview = { row, col, valid: check.ok, reason: check.ok ? "" : check.reason,
-            kind: area?.kind || "recall", text: area?.text || "召回此格的同伴或设施", cells: area?.cells || [] };
+            kind: area?.kind || "recall", text: (area?.text || "召回此格的同伴或设施")
+                + (terrain ? `。${terrain.name}：${terrain.description}` : ""), cells: area?.cells || [] };
         this.stage.selection.material.color.set(check.ok ? 0xffec89 : 0xd48080);
         if (!this.ghostPoint) { this.moveGhost(this.world(row, col)); }
         this.notify(); this.stage.requestRender();
@@ -997,6 +1006,18 @@ export class BattleView {
                 // 敌方攻击同伴：轻微 hit，音量压低避免双倍噪音（敌方攻击
                 // 事件本身也会播 hit 类音效时以低音量区分主体）。
                 this.seOnce(`hurt:${event.id}`, .25, "hit", 0.25);
+            }
+            break;
+        case "terrainShift":
+            this.options.onNotice?.(`${event.phase ? "月" : "日"}灯点亮：对应灯位的同伴行动间隔缩短 30%。`);
+            for (const tile of this.battle.terrain.tiles.filter(tile => TERRAIN_RULES[tile.type].bank === event.phase).slice(0, 4)) {
+                this.emit(BIRTH, this.world(tile.row, tile.col), .42);
+            }
+            break;
+        case "terrainHealed":
+            if (model && this.once(`terrain-heal:${event.id}`, 2.5)) {
+                this.emit("ef_btl_recover_00", model.group.position.clone(), .45);
+                this.floater(model, `花圃 +${event.amount}`, "heal");
             }
             break;
         case "healed":
@@ -1747,6 +1768,7 @@ export class BattleView {
 
     afterFrame(dt) {
         this.syncBoard(dt);
+        this.terrainView?.update(dt, this.options.audio.settings.reducedMotion || OS_REDUCED);
         this.updateScaleFx();
         if (this.ghost?.model.group.visible) {
             this.ghost.model.update?.(dt);
@@ -1893,6 +1915,7 @@ export class BattleView {
         for (const model of this.allModels) { model.dispose(); }
         this.allModels.clear();
         this.range?.dispose();
+        this.terrainView?.dispose();
         this.stage?.dispose();
         this.pickupElements.forEach(element => element.remove());
         this.pickupElements.clear();

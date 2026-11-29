@@ -1,5 +1,6 @@
 import { COMPANION_RULES } from "./companions.js";
 import { EXPANDED_RULES } from "./roster-balance.js";
+import { EXPEDITION_LEVELS } from "./expeditions.js";
 export const TICK = 1 / 60;
 export const SAVE_KEY = "etowaria-defense.campaign.v1";
 export const DECK_KEY = "etowaria-defense.deck.v1";
@@ -845,7 +846,7 @@ export const ENEMY_RULES = Object.freeze({
         armor: 240, ranged: { range: 4.2, damage: 34, period: 2.6, windup: .6 },
         summon: { type: "E38", period: 14, count: 2 },
         damage: 52, period: 1.8, windup: .5, height: 1.5, elementId: 2,
-        description: "无尽巡守的深夜女王。远距离投掷暗影弹，每14秒召唤两名熊兵护卫；护甲240点。", counters: ["U10", "U30"] },
+        description: "星灯庭院与无尽巡守的深夜女王。远距离投掷暗影弹，每14秒召唤两名熊兵护卫；护甲240点。", counters: ["U10", "U30"] },
     E38: { id: "E38", shadowScale: 2.2, resourceId: 15900, name: "熊兵", hp: 400, speed: .22, threat: 3, armor: 80, roar: { period: 8, delay: 1 },
         damage: 28, period: 1.3, windup: .36, height: 1.1, description: "全副武装的小熊兵。每8秒低吼「クッマッマー」（原作技能），推迟相邻两路同伴的下一次出手1秒。" , counters: ["U17", "G46"] },
 
@@ -870,7 +871,8 @@ export const CHAPTERS = Object.freeze([
     { id: 2, title: "第二章　星灯营地", theme: "camp" },
     { id: 3, title: "第三章　夜火集结", theme: "night" },
     { id: 4, title: "第四章　深夜来客", theme: "night" },
-    { id: 5, title: "第五章　黎明巡守", theme: "dawn" }
+    { id: 5, title: "第五章　黎明巡守", theme: "dawn" },
+    { id: 6, title: "第六章　星灯远行", theme: "day" }
 ]);
 
 export const LEVELS = Object.freeze([
@@ -1449,12 +1451,13 @@ export const LEVELS = Object.freeze([
             spawn(340, 2, "E42", 8), ...series(346, 4, [0, 4, 1, 3, 2], ["E41", "E40", "E33", "E41", "E40"], 8)],
         objective: "第五章终幕：击退嘿帮团女干部，守住黎明前的最后一班岗。",
         challenge: { type: "defeated", target: 0 }, optional: "没有同伴倒下", openingTip: "首领躲在召唤物后投弹。咏深的贯穿能直接打到她，渚的破防提高集火效率；前排要有治疗，范围攻击负责清理小怪。"
-    }
+    },
+    ...EXPEDITION_LEVELS
 ]);
 
 // 来客初见关卡：按巡守顺序扫描每关的 newEnemy 与 spawns，第一处出现即
 // 初见（图鉴详情展示用，避免手抄一份会漂移的表）。任何关卡都不出现的
-// 来客（如无尽女王 E39）记为 null，界面显示「无尽巡守」——battle-view
+// 来客记为 null，界面显示「无尽巡守」——battle-view
 // 的无尽敌人全集就是 ENEMY_RULES 全表，所以 null 项都真实可在无尽遭遇。
 export const ENEMY_FIRST_SEEN = Object.freeze(Object.fromEntries(
     Object.keys(ENEMY_RULES).map(id => {
@@ -1491,6 +1494,7 @@ export const ACHIEVEMENTS = Object.freeze({
     chapter_3: Object.freeze({ name: "夜火同行", description: "完成第三章全部关卡" }),
     chapter_4: Object.freeze({ name: "众影归位", description: "完成第四章全部关卡" }),
     chapter_5: Object.freeze({ name: "黎明的同行者", description: "完成第五章全部关卡" }),
+    chapter_6: Object.freeze({ name: "星灯照亮远方", description: "完成第六章全部六张地形关卡" }),
     boss_clear: Object.freeze({ name: "首领退场", description: "完成一关首领巡守" }),
     // —— 技巧 ——
     zero_gate: Object.freeze({ name: "结界未动", description: "不消耗结界完成普通巡守" }),

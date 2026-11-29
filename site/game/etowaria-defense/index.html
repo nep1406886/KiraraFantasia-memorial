@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="./styles/companions.css">
   <link rel="stylesheet" href="./styles/battle-mobile.css">
   <link rel="stylesheet" href="./styles/loadout.css?v=20261129-1">
+  <link rel="stylesheet" href="./styles/terrain.css?v=20261129-2">
   <link rel="stylesheet" href="./styles/experience.css">
   <script type="importmap">{"imports":{"three":"../../vendor/three/three.module.min.js"}}</script>
 </head>
@@ -32,9 +33,9 @@
             <h1 id="game-title">星灯<span>守望</span><i aria-hidden="true">✧</i></h1>
             <p class="title-promise">今天也，一起守好这片日常。</p>
             <p class="watch-description">风吹过熟悉的花径，伙伴们已经到齐。<br>把应援化作力量，让每一条回家的路都有回应。</p>
-            <div class="watch-facts"><span><b>05</b> 故事章节</span><span><b>32</b> 巡守关卡</span><span><b>∞</b> 无尽挑战</span></div>
+            <div class="watch-facts"><span><b>06</b> 故事章节</span><span><b>38</b> 巡守关卡</span><span><b>∞</b> 无尽挑战</span></div>
             <nav class="title-menu" aria-label="主菜单"><button class="native-button primary" id="start-endless" disabled>无尽巡守 · 自由编队</button><button class="native-button" id="start-campaign" disabled>准备资料中…</button><button class="text-button" id="open-roster">同行伙伴录 ↗</button></nav>
-            <p class="title-phase">黎明巡守 · 五章与无尽巡守</p>
+            <p class="title-phase">星灯远行 · 六章与无尽巡守</p>
           </div>
           <div class="watch-art" aria-hidden="true"><div class="title-art"></div><img class="watch-kirara" src="../../imgs/original-characters/Kirara_StandPic_0.png" alt=""><img class="watch-lamp" src="../../imgs/original-characters/Lamp_StandPic_0.png" alt=""><span class="watch-art-note">艾特瓦利亚 · 里外的花径</span><span class="watch-seal">日常<br>守护中</span></div>
         </div>
@@ -121,7 +122,7 @@
   <dialog id="about-dialog" class="panel app-dialog" aria-labelledby="about-title">
     <form method="dialog"><header><h2 id="about-title">素材与制作说明</h2><button class="native-button compact" value="close">关闭</button></header></form>
     <p>《星灯守望》是使用《きららファンタジア》原作素材的非官方同人防卫企划，不是原作官方续篇。</p>
-    <p>五章三十二关，246 位角色、685 张卡与 5 种设施全部可用。按费用、射程和战术定位搭配阵容，星级不直接增加塔防强度。无尽巡守每清 5 波可获得素材，用于升级城镇建筑。伙伴录可预览角色与形态。</p>
+    <p>六章三十八关，246 位角色、685 张卡与 5 种设施全部可用。花圃、浅滩、风铃台与交替星灯让每张地图有不同的布阵选择；第六章还包含六路溪桥与林间窄道。星级不直接增加塔防强度。无尽巡守每清 5 波可获得城镇素材，伙伴录可预览角色与形态。</p>
     <ul><li>角色由精确卡号绑定职业、属性、表情与模型。</li><li>界面使用原 CommonUIAtlas 的窗体、按钮和图标。</li><li>场景使用独立提取的原 Room 背景、地板和家具。</li><li>魔物行进是按原骨架制作的同人补充动作，不冒称原作行走动画。</li><li>新地图、布局与防卫故事属于本作改编。</li></ul>
     <p class="muted">所有权归原权利方。本地研究版本未经公开发布许可审查。</p>
   </dialog>
@@ -133,6 +134,6 @@
   <div id="cinematic-controls" class="cinematic-controls panel" hidden><span id="cinematic-title">原作とっておき</span><button id="close-cinematic" class="native-button compact">返回场景</button></div>
   <div id="toast" role="status" class="toast" hidden></div>
   <noscript>请启用 JavaScript 以浏览角色和原生场景。</noscript>
-  <script type="module" src="./app/main.js?v=20261129-1"></script>
+  <script type="module" src="./app/main.js?v=20261129-2"></script>
 </body>
 </html>

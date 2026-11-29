@@ -1,5 +1,6 @@
-import { TICK, UNIT_RULES, ENEMY_RULES, ENDLESS_ROSTER, DECK_ORDER, ENDLESS_MILESTONES } from "../data/campaign.js";
+import { TICK, UNIT_RULES, ENEMY_RULES, ENDLESS_ROSTER, DECK_ORDER, ENDLESS_MILESTONES } from "../data/campaign.js?v=20261129-2";
 import { attackContains, healingContains, burstContains, areaContains, ATTACK_BACK_REACH } from "./targeting.js";
+import { terrainFor, terrainActive, terrainPhase, terrainStatus, TERRAIN_RULES } from "../data/terrain.js";
 import { EVOLUTION_POWER, EVOLUTION_HEALTH, DEFENSE_EVOLUTION_SECONDS, defenseEvolutionCost } from '../../../core/evolution.js';
 
 const EPS = 1e-8;
@@ -32,6 +33,9 @@ let runSequence = 0;
 export class Battle {
     constructor(level, options = {}) {
         this.level = level;
+        this.terrain = terrainFor(level);
+        this.terrainCells = Array(level.rows * level.cols).fill(null);
+        for (const tile of this.terrain?.tiles || []) { this.terrainCells[tile.row * level.cols + tile.col] = tile; }
         this.deck = new Set(options.deck || ["F01", "U01"]);
         this.evolved=new Set((options.evolved||[]).filter(id=>id.startsWith('U')&&UNIT_RULES[id]));
         this._evolvedRules=new Map();
@@ -203,6 +207,10 @@ export class Battle {
         if (!Number.isInteger(row) || !Number.isInteger(col) || row < 0 || row >= this.level.rows || col < 0 || col >= this.level.cols) {
             return { ok: false, reason: "这里不在本关的布阵区域内" };
         }
+        const terrain = this.terrainAt(row, col);
+        if (terrain?.blocked && rule.kind !== "burst") {
+            return { ok: false, reason: `${terrain.name}不能部署同伴或设施，可以施放术式` };
+        }
         const remaining = Math.max(0, (this.readyAt.get(type) || 0) - this.time);
         if (remaining > EPS) {
             return { ok: false, reason: this.phase === "setup" ? "这张卡的冷却将在开局后推进" : `还需等待 ${Math.ceil(remaining)} 秒`, cooldown: remaining };
@@ -369,6 +377,7 @@ export class Battle {
     }
 
     tickOnce() {
+        this.updateTerrain();
         while (this.nextNatural <= this.time + EPS) {
             const ordinal = Math.round((this.nextNatural - this.level.naturalFirst) / this.level.naturalPeriod);
             const row = (ordinal * 2 + 1) % this.level.rows;
@@ -379,7 +388,7 @@ export class Battle {
         for (const unit of this.units.values()) {
             const rule = UNIT_RULES[unit.type];
             if (rule.kind === "producer" && this.time + EPS >= unit.nextIncome) {
-                const amount = Math.round(rule.income * (this.townProducer || 1));
+                const amount = Math.round(rule.income * (this.townProducer || 1) * (this.terrainAt(unit.row, unit.col)?.income || 1));
                 this.createPickup(unit.row, unit.col, amount, unit.id);
                 // 应援台产量单独记账：只有设施产出计入 produced，
                 // 天然资源与波次奖励走 generated，不入本账。
@@ -535,7 +544,7 @@ export class Battle {
         }
         const crySpeed = active(enemy.cryUntil, this.time) ? 1 + (enemy.cryHaste || 0) : 1;
         const slow = active(enemy.slowUntil, this.time) ? 1 - enemy.slowFactor : 1;
-        const speedFactor = slow * crySpeed;
+        const speedFactor = slow * crySpeed * (this.terrainAt(enemy.row, Math.floor(enemy.x + .5))?.speed || 1);
         const blocker = this.frontUnit(enemy);
         const next = enemy.x - rule.speed * speedFactor * TICK;
         if (rule.ranged && blocker && enemy.x - (blocker.col + .55) <= rule.ranged.range + EPS) {
@@ -613,7 +622,31 @@ export class Battle {
         const tempo = UNIT_RULES[unit.type].tempo;
         const haste = Math.max(active(unit.hasteUntil, this.time) ? unit.haste : 0,
             tempo ? Math.min(tempo.max, unit.attacks * tempo.per) : 0);
-        return period * (1 - Math.min(.6, haste));
+        return period * Math.max(.35, (1 - Math.min(.6, haste)) * (this.terrainAt(unit.row, unit.col)?.cadence || 1));
+    }
+
+    terrainAt(row, col) {
+        if (!this.terrain || row < 0 || row >= this.level.rows || col < 0 || col >= this.level.cols) { return null; }
+        const tile = this.terrainCells[row * this.level.cols + col];
+        return tile && terrainActive(tile, this.terrain, this.time) ? TERRAIN_RULES[tile.type] : null;
+    }
+
+    updateTerrain() {
+        if (!this.terrain) { return; }
+        const phase = terrainPhase(this.terrain, this.time);
+        if (this.terrain.cycle && phase !== terrainPhase(this.terrain, this.time - TICK)) {
+            this.emit("terrainShift", { phase });
+        }
+        // A global fixed-tick pulse needs no additional checkpoint state.
+        if (this.tick % 180 !== 0) { return; }
+        for (const unit of this.units.values()) {
+            const healing = this.terrainAt(unit.row, unit.col)?.healing;
+            if (!healing || unit.hp >= unit.maxHp) { continue; }
+            const amount = Math.min(unit.maxHp - unit.hp, Math.max(1, Math.round(unit.maxHp * healing)));
+            unit.hp += amount;
+            // Environmental recovery must not complete companion-healing challenges.
+            this.emit("terrainHealed", { id: unit.id, amount, hp: unit.hp });
+        }
     }
 
     updateUnit(unit) {
@@ -1265,7 +1298,7 @@ export class Battle {
             lobs: [...this.lobs.values()].map(lob => ({ ...lob })),
             pickups: [...this.pickups.values()].map(pickup => ({ ...pickup })),
             cooldowns: this.cooldowns(),
-            restocks: this.restocks || 0 };
+            restocks: this.restocks || 0, terrain: terrainStatus(this.terrain, this.time) };
     }
 
     // 城镇加成：按存档等级折算开局资源、产量、治疗与装备费。数值极小
@@ -1384,6 +1417,7 @@ export class Battle {
                 const rule = UNIT_RULES[entry?.type];
                 if (!rule || !DECK_ORDER.includes(entry.type) || !Number.isInteger(entry.row) || !Number.isInteger(entry.col)
                     || entry.row < 0 || entry.row >= battle.level.rows || entry.col < 0 || entry.col >= battle.level.cols
+                    || battle.terrainAt(entry.row, entry.col)?.blocked
                     || !Number.isFinite(entry.hp) || entry.hp < 1 || entry.hp > 1e6 || entry.gear && (!UNIT_RULES[entry.gear]
                     || UNIT_RULES[entry.gear].kind !== "gear" || UNIT_RULES[entry.gear].gearFor?.length && !UNIT_RULES[entry.gear].gearFor.includes(entry.type))
                     || entry.evolved !== undefined && typeof entry.evolved !== 'boolean'
@@ -1458,6 +1492,7 @@ export class Battle {
             const rule = UNIT_RULES[entry?.type];
             if (!rule || !deck.has(entry.type) || !Number.isInteger(entry.row) || !Number.isInteger(entry.col)
                 || entry.row < 0 || entry.row >= battle.level.rows || entry.col < 0 || entry.col >= battle.level.cols
+                || battle.terrainAt(entry.row, entry.col)?.blocked
                 || !Number.isFinite(entry.hp) || entry.hp < 1 || entry.hp > 1e6) { return false; }
             const cellId = cellKey(entry.row, entry.col);
             if (occupied.has(cellId)) { return false; }
@@ -1569,6 +1604,7 @@ export class Battle {
             const rule = UNIT_RULES[entry?.type], gear = entry?.gear && UNIT_RULES[entry.gear];
             if (!rule || !deck.has(entry.type) || !Number.isInteger(entry.row) || !Number.isInteger(entry.col)
                 || entry.row < 0 || entry.row >= battle.level.rows || entry.col < 0 || entry.col >= battle.level.cols
+                || battle.terrainAt(entry.row, entry.col)?.blocked
                 || occupied.has(cellKey(entry.row, entry.col)) || entry.gear && (!gear || gear.kind !== 'gear'
                 || gear.gearFor?.length && !gear.gearFor.includes(entry.type))) { return false; }
             occupied.add(cellKey(entry.row, entry.col));

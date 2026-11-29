@@ -8,10 +8,19 @@ export function playWithBudget(level, deck = level.recommended, policy = {}) {
     const battle = new Battle(level, { deck: ["F01", ...deck], seed: policy.seed });
     const cards = new Set(battle.deck);
     const mid = Math.floor(level.rows / 2);
-    const order = [...new Set([mid, 0, level.rows - 1, 1, 3].filter(row => row < level.rows))];
+    const order = [...new Set([mid, 0, level.rows - 1, 1, 3, ...Array.from({ length: level.rows }, (_, row) => row)].filter(row => row < level.rows))];
     const history = [];
     const act = (type, row, col) => {
         if (!cards.has(type)) { return false; }
+        // Read the visible terrain map: if the intended spot is a path or
+        // stream, use the nearest deployable ground, never skip an entire lane.
+        if (UNIT_RULES[type].kind !== "burst" && battle.terrainAt(row, col)?.blocked) {
+            const alternatives = Array.from({ length: level.cols }, (_, i) => i)
+                .sort((a, b) => Math.abs(a - col) - Math.abs(b - col) || a - b);
+            const available = alternatives.find(i => battle.canDeploy(type, row, i).ok);
+            if (available === undefined) { return false; }
+            col = available;
+        }
         const result = battle.deploy(type, row, col);
         if (result.ok) { history.push({ time: +battle.time.toFixed(2), type, row, col, balance: battle.resource }); }
         return result.ok;
@@ -40,7 +49,7 @@ export function playWithBudget(level, deck = level.recommended, policy = {}) {
                 if (enemy.x < 1.6 || ENEMY_RULES[enemy.type].boss && enemy.x < 4) { if (act("F10", enemy.row, Math.max(0, Math.min(level.cols - 1, Math.round(enemy.x))))) { break; } }
             }
             const producers = units().filter(unit => unit.type === "F01").length;
-            const target = Math.min(level.rows, level.rows >= 5 ? 5 : 3);
+            const target = level.rows >= 5 ? level.rows : Math.min(level.rows, 3);
             if (producers < target && battle.time < 110) {
                 const row = order.find(lane => !battle.occupancy.has(`${lane}:0`));
                 if (row !== undefined) { act("F01", row, 0); }

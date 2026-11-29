@@ -1,4 +1,4 @@
-import { LEVELS, ENDLESS, UNIT_RULES, ENEMY_RULES, SAVE_KEY, DECK_KEY, DECK_SIZE, DECK_ORDER, ACHIEVEMENTS, canOpenLevel, levelById, unlockedUnits } from "../data/campaign.js";
+import { LEVELS, ENDLESS, UNIT_RULES, ENEMY_RULES, SAVE_KEY, DECK_KEY, DECK_SIZE, DECK_ORDER, ACHIEVEMENTS, canOpenLevel, levelById, unlockedUnits } from "../data/campaign.js?v=20261129-2";
 import { evaluateChallenge } from "./challenge-evaluator.js";
 import { emptyEvolution, normalizeEvolution } from '../../../core/evolution.js';
 
@@ -289,7 +289,8 @@ export class CampaignSave {
             chapterDone(2) && "chapter_2",
             chapterDone(3) && "chapter_3",
             chapterDone(4) && "chapter_4",
-            chapterDone(5) && "chapter_5"].filter(Boolean));
+            chapterDone(5) && "chapter_5",
+            chapterDone(6) && "chapter_6"].filter(Boolean));
         this.progress = validateProgress(this.progress);
         this._endlessRunFresh = !!this.progress.endlessRun;
         this.persist();

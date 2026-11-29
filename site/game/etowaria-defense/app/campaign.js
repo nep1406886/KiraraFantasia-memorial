@@ -1,5 +1,7 @@
-import { LEVELS, CHAPTERS, ENDLESS, UNIT_RULES, ENEMY_RULES, ENEMY_FIRST_SEEN, DECK_ORDER, GEAR_ORDER, DECK_SIZE, SAVE_KEY, TOWN_RULES, ENDLESS_MILESTONES, ACHIEVEMENTS, levelById } from "../data/campaign.js";
-import { CampaignSave } from "./campaign-save.js";
+import { LEVELS, CHAPTERS, ENDLESS, UNIT_RULES, ENEMY_RULES, ENEMY_FIRST_SEEN, DECK_ORDER, GEAR_ORDER, DECK_SIZE, SAVE_KEY, TOWN_RULES, ENDLESS_MILESTONES, ACHIEVEMENTS, levelById } from "../data/campaign.js?v=20261129-2";
+import { renderTerrainMap } from "./terrain-map.js";
+import { terrainFor } from "../data/terrain.js";
+import { CampaignSave } from "./campaign-save.js?v=20261129-2";
 import { evaluateChallenge } from "./challenge-evaluator.js";
 import { portraitMarkup, siteUrl } from "./assets.js";
 import { withCardForm } from "../../../core/card-forms.js";
@@ -16,7 +18,7 @@ import { STANDARD_DECK, filterCards } from './loadout-state.js';
 // 战斗模块在进入关卡时按需加载；模块系统自己会缓存，这里只收敛
 // 三处重复的动态导入与解构。
 let battleModule;
-const loadBattle = () => battleModule ||= import("../sim/battle.js");
+const loadBattle = () => battleModule ||= import("../sim/battle.js?v=20261129-2");
 
 const DEFAULT_DECK = STANDARD_DECK;
 const WAVE_LABEL = level => level.endless ? "不限波次" : `${level.waves}波`;
@@ -79,7 +81,7 @@ const markup = `
     <header class="panel campaign-header"><button class="native-button compact" data-action="back">返回标题</button><h2>里口花径</h2><span>巡守手记</span><button class="native-button compact" data-action="save">巡守记录</button><button class="native-button compact" data-action="town">城镇</button></header>
     <div class="campaign-map-body">
       <section class="campaign-chapter panel" data-role="chapter-panel" data-theme="day"><div class="chapter-landscape" aria-hidden="true"></div><div class="chapter-description"><p class="chapter-kicker" data-role="chapter-kicker"></p><h3 data-role="chapter-title"></h3><p data-role="chapter-caption"></p><div class="campaign-faces" data-role="faces"></div><p class="muted">关卡按巡守记录逐步开放；每关重新分配クリエ，不把资源带入下一关。</p></div></section>
-      <section class="panel campaign-selection" aria-label="选择巡守关卡"><div class="setup-banner-slot" data-role="setup-banner-slot"></div><div class="campaign-levels" data-role="levels"></div><div class="level-brief"><h3 data-role="level-title"></h3><p data-role="level-subtitle"></p><dl class="level-facts"><div><dt>布阵区域</dt><dd data-role="area"></dd></div><div><dt>初始应援</dt><dd data-role="budget"></dd></div><div><dt>来袭波次</dt><dd data-role="waves"></dd></div></dl><p data-role="enemy"></p><p data-role="objective"></p><p data-role="rewards"></p><p class="muted" data-role="best"></p></div><div class="campaign-map-actions"><p class="muted">关卡会按巡守记录逐步开放；完成当前关卡后解锁下一关，无尽巡守始终可挑战。</p><button class="native-button primary" data-action="prepare">选择阵容</button></div><p class="campaign-disclosure">本作同人改编。当前开放五章三十二关与无尽巡守。</p></section>
+      <section class="panel campaign-selection" aria-label="选择巡守关卡"><div class="setup-banner-slot" data-role="setup-banner-slot"></div><div class="campaign-levels" data-role="levels"></div><div class="level-brief"><h3 data-role="level-title"></h3><p data-role="level-subtitle"></p><dl class="level-facts"><div><dt>布阵区域</dt><dd data-role="area"></dd></div><div><dt>初始应援</dt><dd data-role="budget"></dd></div><div><dt>来袭波次</dt><dd data-role="waves"></dd></div></dl><p data-role="enemy"></p><p data-role="objective"></p><p data-role="rewards"></p><p class="muted" data-role="best"></p></div><div class="campaign-map-actions"><p class="muted">关卡会按巡守记录逐步开放；完成当前关卡后解锁下一关，无尽巡守始终可挑战。</p><button class="native-button primary" data-action="prepare">选择阵容</button></div><p class="campaign-disclosure">本作同人改编。当前开放${CHAPTERS.length}章${LEVELS.length}关与无尽巡守。</p></section>
       <section class="panel deck-picker" data-role="deck-picker" aria-label="选择本次布阵的卡牌" hidden></section>
     </div><p class="save-problem" data-role="save-problem" role="status" hidden></p>
   </div>
@@ -107,6 +109,7 @@ const markup = `
       <button class="hud-button" data-action="restock" data-role="restock" hidden aria-label="换卡">${ICONS.gear}<span data-role="restock-label">换卡×0</span></button>
       <button class="hud-button" data-action="recall" aria-pressed="false" aria-label="召回">${ICONS.recall}<span>召回</span></button>
       <button class="hud-button" data-action="inspect" aria-label="战场详情">${ICONS.list}<span>详情</span></button>
+      <button class="hud-button terrain-button" data-action="terrain" hidden aria-label="查看地形地图" title="查看地形地图（M），查看时暂停巡守"><span data-role="terrain-status">地图</span></button>
       <button class="hud-button" data-action="evolution" aria-label="本场进化">✧<span>进化</span></button>
       <button class="hud-button" data-action="checkpoint" data-role="checkpoint" hidden aria-label="保存进度">${ICONS.collect}<span data-role="checkpoint-label">保存</span></button>
     </div>
@@ -120,6 +123,7 @@ const markup = `
     </div>
   </div>
   <dialog class="panel app-dialog campaign-dialog" data-role="brief-dialog" aria-labelledby="campaign-brief-title"><h2 id="campaign-brief-title">出发之前</h2><div data-role="story"></div><p data-role="opening-tip"></p><ol class="opening-steps" aria-label="新手流程"><li><strong>先部署</strong><span>选择卡牌，再点一格；卡牌说明会告诉你费用、射程和作用。</span></li><li><strong>再收集</strong><span>应援台和自然资源会生成クリエ，看到资源徽章就点击“收取”。</span></li><li><strong>开始巡守</strong><span>确认布阵后点击“开始巡守”；波次、冷却和敌人行动才会推进。</span></li><li><strong>遇险处理</strong><span>可以随时暂停查看详情；来客突破时，对应道路的结界会自动触发，争取重新布阵。</span></li></ol><p class="muted">场上身影为练习投影，可按费用和冷却重复召唤。对白与塔防数值是本作同人改编。</p><div class="dialog-actions"><button class="native-button primary compact" data-action="brief-close">开始布阵</button></div></dialog>
+  <dialog class="panel app-dialog campaign-dialog terrain-dialog" data-role="terrain-dialog" aria-labelledby="terrain-dialog-title"><header><h2 id="terrain-dialog-title">巡守地图</h2><button class="native-button compact" data-action="terrain-close">回到战场</button></header><div data-role="battle-terrain-map"></div><p class="muted">查看地图时巡守暂停。带字的格子有特殊效果，普通空格可以自由布阵。</p></dialog>
   <dialog class="panel app-dialog campaign-dialog" data-role="result-dialog" aria-labelledby="campaign-result-title"><div class="result-scene" aria-hidden="true"></div><h2 id="campaign-result-title" data-role="result-title"></h2><p data-role="result-copy"></p><dl class="result-stats" data-role="result-stats"></dl><div class="reward-list" data-role="result-rewards"></div><p class="muted" data-role="result-save"></p><div class="dialog-actions"><button class="native-button compact" data-action="result-map">回到关卡</button><button class="native-button compact" data-action="retry">重新挑战</button><button class="native-button primary compact" data-action="next">下一关</button></div></dialog>
   <dialog class="panel app-dialog campaign-dialog" data-role="leave-dialog" aria-labelledby="campaign-leave-title"><h2 id="campaign-leave-title">离开本次巡守？</h2><p>本次布阵不会保留，已经完成的关卡记录不变。</p><div class="dialog-actions"><button class="native-button compact" data-action="leave-cancel">留在战场</button><button class="native-button primary compact" data-action="leave-confirm">返回关卡</button></div></dialog>
   <dialog class="panel app-dialog campaign-dialog" data-role="inspect-dialog" aria-labelledby="campaign-inspect-title"><header><h2 id="campaign-inspect-title">战场详情</h2><button class="native-button compact" data-action="inspect-close">关闭</button></header><p>同伴与来敌的实际生命。危急状态同时显示文字，不只依赖颜色。</p><div class="battle-table-wrap"><table class="battle-table"><caption>当前场上的对象</caption><thead><tr><th scope="col">对象</th><th scope="col">位置</th><th scope="col">生命</th><th scope="col">状态</th></tr></thead><tbody data-role="inspect-body"></tbody></table></div></dialog>
@@ -202,7 +206,7 @@ export class Campaign {
         const navigation = document.createElement("nav");
         navigation.className = "chapter-navigation";
         navigation.setAttribute("aria-label", "巡守章节");
-        for (const [id, label] of [...CHAPTERS.map((chapter, i) => [chapter.id, `第${["一", "二", "三", "四", "五"][i]}章`]), ["endless", "无尽"]]) {
+        for (const [id, label] of [...CHAPTERS.map(chapter => [chapter.id, chapter.title.split("　")[0]]), ["endless", "无尽"]]) {
             const button = document.createElement("button");
             button.type = "button"; button.textContent = label; button.dataset.chapterNav = String(id);
             button.addEventListener("click", () => {
@@ -360,6 +364,7 @@ export class Campaign {
             "cancel-placement": () => this.view?.cancelPlacement(),
             evolution: () => this.openEvolution(),
             inspect: () => this.inspect(), checkpoint: () => this.saveCheckpointNow(), "inspect-close": () => this.closeDialog("inspect-dialog", "inspect"),
+            terrain: () => this.openTerrain(), "terrain-close": () => this.closeDialog("terrain-dialog", "terrain"),
             settings: () => this.options.onSettings(),
             "result-map": () => this.showMap(), retry: () => this.startLevel(this.levelId),
             next: () => { const index = LEVELS.findIndex(level => level.id === this.levelId); if (LEVELS[index + 1]) { this.startLevel(LEVELS[index + 1].id); } },
@@ -376,7 +381,7 @@ export class Campaign {
             const button = event.target.closest("[data-action]");
             if (button && actions[button.dataset.action]) { actions[button.dataset.action](); }
         });
-        for (const role of ["brief-dialog", "leave-dialog", "inspect-dialog", "restock-dialog"]) {
+        for (const role of ["brief-dialog", "leave-dialog", "inspect-dialog", "restock-dialog", "terrain-dialog"]) {
             this.get(role).addEventListener("cancel", event => {
                 event.preventDefault(); this.closeDialog(role, role.split("-")[0]);
             });
@@ -484,6 +489,11 @@ export class Campaign {
         this.text("area", `${selected.rows}行 × ${selected.cols}列`); this.text("budget", `${selected.startResource} クリエ`); this.text("waves", WAVE_LABEL(selected));
         this.text("enemy", `来客：${ENEMY_RULES[selected.newEnemy].name}。${ENEMY_RULES[selected.newEnemy].description}`);
         this.text("objective", selected.objective);
+        if (!this.terrainPreview) {
+            this.terrainPreview = document.createElement("div");
+            this.get("objective").after(this.terrainPreview);
+        }
+        renderTerrainMap(this.terrainPreview, selected);
         this.text("rewards", selected.endless ? "记录最佳波次、击退数和坚持时间。" : "完成记录会保存在巡守手记中。");
         const best = selected.endless ? this.save.progress.endless : this.save.progress.best[selected.id];
         this.text("best", selected.endless
@@ -644,7 +654,7 @@ export class Campaign {
         this.seenEnemyHints = new Set();
         this.audio.unlock();
         try {
-            const { BattleView } = await import("../render/battle-view.js");
+            const { BattleView } = await import("../render/battle-view.js?v=20261129-2");
             if (epoch !== this.epoch || this.disposed) { return; }
             const catalogue = { ...this.catalogue, units:this.catalogue.units.map(unit => this.unit(unit.id)) };
             const view = await BattleView.create({ level, deck, catalogue, audio: this.audio,
@@ -857,6 +867,14 @@ export class Campaign {
     }
 
     updateHud(state, controls) {
+        this.button("terrain").hidden = !state.terrain;
+        if (state.terrain) {
+            const cycle = this.view?.battle.terrain?.cycle;
+            const label = cycle ? `${state.terrain.phase ? "月" : "日"}灯 ${state.terrain.remaining}秒` : "地形地图";
+            this.text("terrain-status", label);
+            this.button("terrain").classList.toggle("terrain-soon", !!cycle && state.terrain.remaining <= 4);
+            this.attr(this.button("terrain"), "aria-label", `${state.terrain.name}，${label}，点击查看地图`);
+        }
         this.host.classList.toggle("ui-paused", !!state.pauses.length);
         this.boardGuide.hidden = state.phase !== "setup" || !!controls.selected || !!controls.recall;
         // A projected health label can overlap a different lane. During placement
@@ -990,7 +1008,8 @@ export class Campaign {
             const block = document.createElement("p"); const name = document.createElement("strong"); name.textContent = `${line.name}：`;
             block.append(name, document.createTextNode(line.text)); story.append(block);
         }
-        this.text("opening-tip", level.openingTip);
+        const terrain = terrainFor(level);
+        this.text("opening-tip", terrain ? `${level.openingTip} 战场上可随时点“地形地图”查看位置与效果。` : level.openingTip);
         const gateHint = this.get("brief-dialog").querySelector("[data-role=opening-tip]");
         if (gateHint && level.id === "1-1") { gateHint.textContent = `${level.openingTip} 结界会在来客突破时自动触发，不需要手动点击。`; }
         this.view.setPaused("brief", true);
@@ -1165,7 +1184,7 @@ export class Campaign {
         const index = LEVELS.findIndex(level => level.id === this.levelId);
         this.button("next").hidden = endless || !won || index === LEVELS.length - 1;
         if (won && index === LEVELS.length - 1) {
-            const ending = document.createElement("p"); ending.textContent = "五章三十二关已全部守住。无尽巡守与城镇建设随时可以继续，后续章节仍在制作。";
+            const ending = document.createElement("p"); ending.textContent = `${CHAPTERS.length}章${LEVELS.length}关已全部守住。星灯照亮了远方，无尽巡守与城镇建设随时可以继续。`;
             reveal(ending, 3);
             rewardList.append(ending);
         }
@@ -1813,6 +1832,13 @@ export class Campaign {
         });
     }
 
+    openTerrain() {
+        if (!this.view?.battle.terrain) { return; }
+        this.view.setPaused("terrain", true);
+        renderTerrainMap(this.get("battle-terrain-map"), this.view.level, this.view.battle.time);
+        this.get("terrain-dialog").showModal();
+    }
+
     inspect() {
         if (!this.view) { return; }
         this.view.setPaused("inspect", true);
@@ -1841,6 +1867,7 @@ export class Campaign {
         if (/^[1-8]$/.test(key)) { const type = [...this.cards.keys()][Number(key) - 1]; if (type) { this.view.select(type); } }
         else if (key === "c") { this.view.collectAll(); }
         else if (key === "r") { this.view.setRecall(!this.view.recallMode); }
+        else if (key === "m") { if (!event.repeat) { this.openTerrain(); } }
         else if (event.code === "Space") { event.preventDefault(); if (!event.repeat) { this.togglePause(); } }
         else if (key === "escape") { this.view.cancelPlacement(); }
         else if (key.startsWith("arrow")) {

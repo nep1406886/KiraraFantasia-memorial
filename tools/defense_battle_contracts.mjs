@@ -697,7 +697,7 @@ test("codex first-sighting resolves uniquely for every guest and newEnemy", () =
         assert.ok(level.newEnemy in ENEMY_FIRST_SEEN, `${level.id} newEnemy ${level.newEnemy} unresolvable`);
     }
     assert.equal(ENEMY_FIRST_SEEN.E07, "2-1", "E07 实测初见 2-1（第一章共 7 关）");
-    assert.equal(ENEMY_FIRST_SEEN.E39, null, "E39 只在无尽巡守现身");
+    assert.equal(ENEMY_FIRST_SEEN.E39, "6-6", "E39 在星灯庭院首次加入剧情巡守");
 });
 
 test("setup-phase auto-cache round-trips an in-progress placement", () => {
