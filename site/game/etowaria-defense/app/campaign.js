@@ -5,7 +5,8 @@ import { CampaignSave } from "./campaign-save.js?v=20261129-4";
 import { evaluateChallenge } from "./challenge-evaluator.js";
 import { portraitMarkup, siteUrl } from "./assets.js";
 import { withCardForm } from "../../../core/card-forms.js";
-import { showRunEvolution } from '../../../core/run-evolution-view.js';
+import { showRunEvolution } from '../../../core/run-evolution-view.js?v=20261129-5';
+import { evolutionChoice } from './evolution-choice.js';
 import { ICONS } from "./icons.js";
 // 来客小像：懒拍池内模型本体。模块本身零重依赖（three/拍摄管线都在
 // 拍摄函数内部按需动态导入），在选关图载入它没有额外成本。
@@ -632,7 +633,7 @@ export class Campaign {
         this.seenEnemyHints = new Set();
         this.audio.unlock();
         try {
-            const { BattleView } = await import("../render/battle-view.js?v=20261129-4");
+            const { BattleView } = await import("../render/battle-view.js?v=20261129-5");
             if (epoch !== this.epoch || this.disposed) { return; }
             const catalogue = { ...this.catalogue, units:this.catalogue.units.map(unit => this.unit(unit.id)) };
             const view = await BattleView.create({ level, deck, catalogue, audio: this.audio,
@@ -1791,23 +1792,27 @@ export class Campaign {
         if (!view?.ready || view.loading || document.querySelector('dialog[open]')) return;
         const ids = [...new Set([...view.battle.deck, ...[...view.battle.units.values()].map(unit => unit.type)])]
             .filter(id => this.unit(id));
-        ids.sort((a, b) => Number(b === preferred) - Number(a === preferred));
-        view.cancelPlacement(); view.setPaused('evolution-ui', true);
+        ids.sort((a, b) => Number(b === preferred) - Number(a === preferred)
+            || Number(view.battle.evolutionQuote(b).ok) - Number(view.battle.evolutionQuote(a).ok));
+        // Resolve optional forms before pausing, so malformed data cannot strand the battle.
+        const choices = ids.map(id => evolutionChoice(this.unit(id), UNIT_RULES[id], view.battle.growthRule(id, true), siteUrl));
+        view.cancelPlacement();
         this.runEvolutionDialog = showRunEvolution({
-            title: '将应援交给你', description: '伙伴驻场20秒后可以进化。先扩充防线，还是让熟悉的伙伴更强？同卡角色与后续部署共享本场进化。',
-            choices: ids.map(id => { const card = this.unit(id); return { id, name: card.name, currency: '应援',
-                before: siteUrl(card.forms.base.card), after: siteUrl(card.forms.evolved.card) }; }),
+            title: '将应援交给你', description: '驻场20秒后可进化，同卡伙伴与后续部署共享本局成长。当前战斗已暂停；驻场尚不足时，返回战场继续积累。',
+            choices,
             quote: id => view.battle.evolutionQuote(id),
-            confirm: async (id, signal) => {
-                const result = await view.evolve(id);
-                if (!result.ok || signal.aborted || this.view !== view) return result;
+            confirm: async (id, signal, onProgress) => {
+                const result = await view.evolve(id, { signal, onProgress });
+                if (!result.ok || this.view !== view) return result;
                 this.battleEvolution.add(id); this.formUnits.delete(id);
                 this.buildBank([...view.battle.deck]);
-                this.notice(`${this.unit(id).name}已经进化，新的身影将守护这场巡守。`);
+                this.notice(result.appearanceChanged ? `${this.unit(id).name}已经进化，卡面、模型与能力同步更新。`
+                    : `${this.unit(id).name}已强化，能力提升，保留原作形态。`);
                 return result;
             },
             onClose: () => { this.runEvolutionDialog = null; if (!view.disposed) view.setPaused('evolution-ui', false); }
         });
+        view.setPaused('evolution-ui', true);
     }
 
     openTerrain() {

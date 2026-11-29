@@ -1,5 +1,6 @@
 import { DefenseStage } from "./stage.js";
-import { NativeModel } from "./native-model.js";
+import { NativeModel } from "./native-model.js?v=20261129-5";
+import { evolutionLoad } from './evolution-load.js';
 import { ENEMY_RULES, UNIT_RULES, TICK } from "../data/campaign.js?v=20261129-4";
 import { Battle } from "../sim/battle.js?v=20261129-4";
 import { RangePreview } from "./range-preview.js";
@@ -299,10 +300,13 @@ export class BattleView {
         const unit = this.unitData(type);
         if (!unit) { throw new Error(`未绑定角色卡：${type}`); }
         const model = await NativeModel.player(this.stage.assets, unit);
-        if (this.disposed || this.options.isCurrent && !this.options.isCurrent()) {
-            model.dispose(); throw new Error("本次素材准备已取消");
+        try {
+            if (this.disposed || this.options.isCurrent && !this.options.isCurrent()) throw new Error("本次素材准备已取消");
+            if (UNIT_RULES[type].kind === "lobber") model.trailTexture = await this.stage.items.prepareTrail(unit.elementId);
+        } catch (error) { model.dispose(); throw error; }
+        if (this.disposed || unit.appearance !== this.unitData(type)?.appearance) {
+            model.dispose(); return null;
         }
-        if (UNIT_RULES[type].kind === "lobber") { model.trailTexture = await this.stage.items.prepareTrail(unit.elementId); }
         this.allModels.add(model);
         if (!this.unitPools.has(type)) this.unitPools.set(type, []);
         this.unitPools.get(type).push(model);
@@ -326,56 +330,98 @@ export class BattleView {
         }
     }
 
-    async evolve(type) {
+    async evolve(type, options = {}) {
         if (this.loading || this.disposed || !this.ready) return { ok: false, reason: '战场仍在准备中' };
         const quote = this.battle.evolutionQuote(type);
         if (!quote.ok) return quote;
         this.loading = true; this.cancelPlacement(); this.setPaused('evolution-load', true);
-        const prepared = [];
+        const prepared = [], mounted = [];
+        let committed = false, hasForm = false;
+        const load = evolutionLoad(options); this.evolutionLoad = load;
         try {
-            await this.warming.get(type);
-            if (this.disposed) return { ok: false, reason: '本次巡守已经结束' };
-            await this.stage.effects.prepare([BIRTH, 'ef_btl_buff_line'], 3);
-            if (this.disposed) return { ok: false, reason: '本次巡守已经结束' };
-            const card = withCardForm(this.unitData(type), 'evolved');
+            load.report('正在准备进化光效…');
+            await load.wait(this.stage.effects.prepare([BIRTH, 'ef_btl_buff_line'], 3));
+            const source = this.unitData(type); hasForm = !!source.forms?.evolved;
+            const card = withCardForm(source, hasForm ? 'evolved' : 'base');
             const units = [...this.battle.units.values()].filter(unit => unit.type === type);
-            for (const unit of units) {
-                const model = await NativeModel.player(this.stage.assets, card);
+            for (const [index, unit] of (hasForm ? units : []).entries()) {
+                const label = `正在准备进化模型 ${index + 1}/${units.length}`;
+                load.report(`${label}…`);
+                const model = await load.wait(NativeModel.player(this.stage.assets, card, {
+                    onProgress: value => {
+                        if (this.evolutionLoad !== load) return;
+                        try { load.report(value === null ? `${label} · 整理动作与材质…` : `${label} · ${Math.round(value * 100)}%`); }
+                        catch { /* A cancelled download may still populate the shared cache. */ }
+                    }
+                }), model => model.dispose());
                 prepared.push(model);
-                if (this.disposed) return { ok: false, reason: '本次巡守已经结束' };
-                if (UNIT_RULES[type].kind === 'lobber') model.trailTexture = await this.stage.items.prepareTrail(card.elementId);
+                load.check();
+                if (UNIT_RULES[type].kind === 'lobber') model.trailTexture = await load.wait(this.stage.items.prepareTrail(card.elementId));
                 if (unit.gear) {
                     const weapon = UNIT_RULES[unit.gear]?.weapon;
-                    if (weapon) await model.actor.equip({ resourceIdR: weapon.resourceIdR ?? weapon.resourceIdL });
+                    if (weapon) {
+                        load.report(`正在保留装备 ${index + 1}/${units.length}…`);
+                        await load.wait(model.actor.equip({ resourceIdR: weapon.resourceIdR ?? weapon.resourceIdL }));
+                    }
                 }
             }
+            load.check();
             if (this.disposed || this.options.isCurrent && !this.options.isCurrent()) {
                 return { ok: false, reason: '本次巡守已经结束，应援未扣除' };
             }
+            // Mount every replacement while paused, keeping the old models intact.
+            // If a label, shadow or placement fails, finally restores the old mapping.
+            for (const [index, unit] of (hasForm ? units : []).entries()) {
+                const model = prepared[index], old = this.models.get(unit.id);
+                mounted.push({ id: unit.id, old, model });
+                this.addModel(unit.id, model, unit.row, unit.col);
+            }
             const result = this.battle.evolve(type);
             if (!result.ok) return result;
+            committed = true;
             this.catalogue.units = this.catalogue.units.map(unit => unit.id === type ? card : unit);
             this.planCache?.delete(type);
-            for (const model of this.unitPools.get(type) || []) { model.dispose(); this.allModels.delete(model); }
-            this.unitPools.set(type, []);
-            for (const [index, unit] of units.entries()) {
-                const old = this.models.get(unit.id), model = prepared[index];
+            for (const model of prepared) this.allModels.add(model);
+            prepared.length = 0;
+            if (hasForm) {
+                for (const model of this.unitPools.get(type) || []) { model.dispose(); this.allModels.delete(model); }
+                this.unitPools.set(type, []);
+                this.warming.delete(type);
+            }
+            for (const { old } of mounted) {
                 if (old) {
                     old.label?.remove(); old.shadow?.removeFromParent(); this.clearScaleFx(old, false);
                     this.stage.players = this.stage.players.filter(row => row !== old);
                     old.dispose(); this.allModels.delete(old);
                 }
-                this.allModels.add(model); this.addModel(unit.id, model, unit.row, unit.col);
-                prepared[index] = null;
-                this.emit(BIRTH, model.group.position.clone(), 1.2);
-                this.emit('ef_btl_buff_line', model.group.position.clone(), 1.1);
-                this.floater(model, '进化 · 新的守望', 'heal'); model.play('battle_in', false);
             }
-            prepared.length = 0;
+            for (const unit of units) {
+                const model = this.models.get(unit.id);
+                if (!model) continue;
+                try {
+                    this.emit(BIRTH, model.group.position.clone(), 1.2);
+                    this.emit('ef_btl_buff_line', model.group.position.clone(), 1.1);
+                    this.floater(model, hasForm ? '进化 · 新的守望' : '强化 · 能力提升', 'heal'); model.play('battle_in', false);
+                } catch (error) { console.warn('Evolution celebration:', error); }
+            }
             this.options.audio.se('chime', { volume: .4 });
             this.warm(type); this.notify();
-            return { ok: true };
+            return { ok: true, appearanceChanged: hasForm };
+        } catch (error) {
+            if (!['AbortError', 'TimeoutError'].includes(error.name)) console.warn('Evolution preparation:', error);
+            // A presentation failure after payment cannot undo the simulation's
+            // committed growth. The campaign must still synchronize its card bank.
+            if (committed) return { ok: true, appearanceChanged: hasForm };
+            return { ok: false, reason: error.name === 'AbortError' || error.name === 'TimeoutError'
+                ? error.message : '新形态准备失败，应援未扣除。请重试，或返回战场继续巡守。' };
         } finally {
+            load.cancel(); load.finish();
+            if (this.evolutionLoad === load) this.evolutionLoad = null;
+            if (!committed) for (const { id, old, model } of mounted) {
+                model.label?.remove(); model.shadow?.removeFromParent(); this.clearScaleFx(model, false);
+                this.stage.players = this.stage.players.filter(row => row !== model);
+                if (old) this.models.set(id, old); else this.models.delete(id);
+            }
             for (const model of prepared) model?.dispose();
             this.loading = false;
             if (!this.disposed) this.setPaused('evolution-load', false);
@@ -427,7 +473,7 @@ export class BattleView {
         if (!type.startsWith("U") || !this.battle.deck.has(type) || this.warming.has(type) || this.disposed || (this.unitPools.get(type)?.length || 0) > 0) { return; }
         const pending = this.createUnit(type).catch(error => {
             if (!this.disposed) { this.options.onNotice?.(`备用模型准备未完成，下次部署时将重试：${error.message}`); }
-        }).finally(() => { this.warming.delete(type); this.trimUnitPools(); });
+        }).finally(() => { if (this.warming.get(type) === pending) this.warming.delete(type); this.trimUnitPools(); });
         this.warming.set(type, pending);
     }
 
@@ -1909,6 +1955,7 @@ export class BattleView {
     }
     dispose() {
         if (this.disposed) { return; }
+        this.evolutionLoad?.cancel();
         this.disposed = true;
         this.ghost = null;
         this.clearCutin();

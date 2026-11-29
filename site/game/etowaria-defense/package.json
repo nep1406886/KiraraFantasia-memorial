@@ -2,7 +2,8 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "test": "npm run test:contracts && npm run test:presentation && npm run test:battle && npm run test:rebuild && npm run test:terrain && npm run test:tactics",
+    "test": "npm run test:contracts && npm run test:presentation && npm run test:battle && npm run test:rebuild && npm run test:terrain && npm run test:tactics && npm run test:evolution",
+    "test:evolution": "node --test tests/evolution.test.mjs",
     "test:tactics": "node --test tests/card-tactics.test.mjs",
     "test:terrain": "node --test tests/terrain.test.mjs",
     "test:rebuild": "node --test --test-isolation=none tests/rebuild.test.mjs",

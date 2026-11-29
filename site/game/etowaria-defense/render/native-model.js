@@ -19,9 +19,9 @@ function setOrder(root, offset) {
 }
 
 export class NativeModel {
-    static async player(assets, unit) {
+    static async player(assets, unit, options = {}) {
         const actor = await actors.create({ resourceId: unit.resourceId, classId: unit.classId,
-            headId: unit.headId, skillId: unit.resourceId, weapon: "default" });
+            headId: unit.headId, skillId: unit.resourceId, weapon: "default", onProgress: options.onProgress });
         try {
             if (!actor.actionNames.includes("attack") || !actor.actionNames.includes("idle")) {
                 throw new Error(`${unit.name} 的职业动作不完整`);
