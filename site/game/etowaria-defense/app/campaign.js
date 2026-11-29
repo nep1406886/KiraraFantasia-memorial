@@ -5,7 +5,7 @@ import { CampaignSave } from "./campaign-save.js?v=20261129-4";
 import { evaluateChallenge } from "./challenge-evaluator.js";
 import { portraitMarkup, siteUrl } from "./assets.js";
 import { withCardForm } from "../../../core/card-forms.js";
-import { showRunEvolution } from '../../../core/run-evolution-view.js?v=20261129-5';
+import { showRunEvolution } from '../../../core/run-evolution-view.js?v=20261129-6';
 import { evolutionChoice } from './evolution-choice.js';
 import { ICONS } from "./icons.js";
 // 来客小像：懒拍池内模型本体。模块本身零重依赖（three/拍摄管线都在
@@ -633,7 +633,7 @@ export class Campaign {
         this.seenEnemyHints = new Set();
         this.audio.unlock();
         try {
-            const { BattleView } = await import("../render/battle-view.js?v=20261129-5");
+            const { BattleView } = await import("../render/battle-view.js?v=20261129-6");
             if (epoch !== this.epoch || this.disposed) { return; }
             const catalogue = { ...this.catalogue, units:this.catalogue.units.map(unit => this.unit(unit.id)) };
             const view = await BattleView.create({ level, deck, catalogue, audio: this.audio,

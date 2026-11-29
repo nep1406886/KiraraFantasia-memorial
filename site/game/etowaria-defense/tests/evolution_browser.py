@@ -30,7 +30,7 @@ def main():
             page.locator('[data-action="brief-close"]').click(timeout=60000)
             setup = page.evaluate('''async () => {
                 window.c=__defense.campaign;window.v=c.view;window.b=v.battle;
-                window.Native=(await import('./render/native-model.js?v=20261129-5')).NativeModel;
+                window.Native=(await import('./render/native-model.js?v=20261129-6')).NativeModel;
                 window.originalPlayer=Native.player;
                 b.resource=5000;const results=[];
                 for(const [id,row,col] of [['U01',0,1],['U01',1,1],['U12',2,2],['U10000000',3,1],['U40',4,1]]){

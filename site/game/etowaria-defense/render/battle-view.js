@@ -1,5 +1,5 @@
 import { DefenseStage } from "./stage.js";
-import { NativeModel } from "./native-model.js?v=20261129-5";
+import { NativeModel } from "./native-model.js?v=20261129-6";
 import { evolutionLoad } from './evolution-load.js';
 import { ENEMY_RULES, UNIT_RULES, TICK } from "../data/campaign.js?v=20261129-4";
 import { Battle } from "../sim/battle.js?v=20261129-4";
