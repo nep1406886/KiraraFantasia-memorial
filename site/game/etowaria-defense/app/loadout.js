@@ -27,8 +27,8 @@ export class Loadout {
             <aside class="loadout-team" aria-label="本次出战阵容">
               <header class="loadout-team-head"><h4>出战阵容 <span data-role="deck-count"></span></h4><button type="button" class="text-button" data-loadout="presets">预设与建议</button></header>
               <div class="loadout-slots" data-role="deck-chosen"></div>
-              <div class="loadout-team-tools"><span data-loadout="tools-hint">点位置换人</span><div data-loadout="slot-actions" hidden><button type="button" data-loadout="move-prev" aria-label="选中卡牌前移一位">←</button><button type="button" data-loadout="move-next" aria-label="选中卡牌后移一位">→</button><button type="button" data-loadout="remove">移出</button></div><button type="button" class="text-button" data-loadout="cancel" disabled>取消</button></div>
-              <p class="loadout-edit-hint" data-loadout="edit-hint" role="status">先选一个阵容位置，再点伙伴换人。</p>
+              <div class="loadout-team-tools"><span data-loadout="tools-hint">点位置换人</span><div data-loadout="slot-actions" hidden><button type="button" data-loadout="move-prev" aria-label="选中卡牌前移一位">←</button><button type="button" data-loadout="move-next" aria-label="选中卡牌后移一位">→</button></div><button type="button" class="text-button" data-loadout="cancel" disabled>取消</button></div>
+              <p class="loadout-edit-hint" data-loadout="edit-hint" role="status">点头像换人，点右上角 × 移出；误点可撤销。</p>
             </aside>
           <section class="loadout-library" aria-label="可用角色与设施">
             <div class="loadout-toolbar"><label class="loadout-search"><span aria-hidden="true">⌕</span><input type="search" placeholder="角色、作品、战术或卡牌编号" aria-label="搜索布阵卡牌"></label><button class="loadout-favorites" aria-pressed="false" type="button">☆ 收藏</button>
@@ -60,9 +60,6 @@ export class Loadout {
             const slot = this.state.slot;
             if (slot === null) return;
             this.mutate(() => { if (this.state.swap(slot, slot + step)) this.state.selectSlot(slot + step); }, '已调整卡牌顺序。');
-        });
-        this.get('remove').addEventListener('click', () => {
-            if (this.state.slot !== null) this.mutate(() => this.state.remove(this.state.slot), '已移出选中的卡牌，可以撤销。');
         });
         host.addEventListener('click', event => {
             if (!this.filterMenu.contains(event.target)) this.filterMenu.open = false;
@@ -170,6 +167,13 @@ export class Loadout {
         this.mutate(() => this.state.selectSlot(index), pending ? `「${UNIT_RULES[pending].name}」已替换到第 ${index + 1} 位。` : '');
         if (pending && this.returnCard?.isConnected) this.returnCard.focus({ preventScroll: true });
     }
+    removeSlot(index) {
+        const id = this.state.deck[index];
+        if (!id) return;
+        this.mutate(() => this.state.remove(index), `已移出「${UNIT_RULES[id].name}」，可点“撤销”恢复。`);
+        // Return to selection so another Enter cannot remove the next companion.
+        this.role('deck-chosen').querySelector(`[data-slot-focus="slot-${index}"]`)?.focus({ preventScroll: true });
+    }
     syncCards() {
         for (const button of this.role('deck-grid').querySelectorAll('.deck-card')) {
             const index = this.state.deck.indexOf(button.dataset.card), pending = this.state.pending === button.dataset.card;
@@ -223,7 +227,7 @@ export class Loadout {
         this.role('deck-count').textContent = `${deck.length} / ${DECK_SIZE}`;
         const hint = pending ? `选择一个位置，换入「${UNIT_RULES[pending].name}」`
             : slot !== null ? `选择伙伴，${slot < deck.length ? '替换第 ' + (slot + 1) + ' 位「' + UNIT_RULES[deck[slot]].name + '」' : '加入空位'}` : '';
-        this.get('edit-hint').textContent = hint || this.message || '先点阵容位置，再选伙伴；也可先选新伙伴。';
+        this.get('edit-hint').textContent = hint || this.message || '点头像换人，点右上角 × 移出；误点可撤销。';
         this.get('edit-hint').title = this.get('edit-hint').textContent;
         this.get('selection').textContent = hint || this.message || `已选 ${deck.length} / ${DECK_SIZE} · 先布阵，再迎接来袭`;
         this.get('tools-hint').textContent = pending ? '点位置换入' : slot !== null ? `第 ${slot + 1} 位` : '点位置换人';
@@ -235,12 +239,21 @@ export class Loadout {
         slots.replaceChildren();
         for (let i = 0; i < DECK_SIZE; i++) {
             const id = deck[i], rule = UNIT_RULES[id];
+            const entry = make('div', 'loadout-slot-wrap');
             const select = make('button', 'loadout-slot'); select.dataset.slotFocus = `slot-${i}`;
             select.classList.toggle('is-replacing', !!pending); select.title = rule ? `${rule.name} · ${rule.role} · ${rule.cost} 应援` : '加入伙伴';
             select.setAttribute('aria-label', `${pending ? '替换' : '更换'}第${i + 1}位${rule ? '：' + rule.name : '空位'}`);
             select.setAttribute('aria-pressed', String(slot === i));
             select.append(make('span', 'loadout-slot-number', i + 1), id ? this.art(id) : make('span', 'loadout-slot-empty', '+'), make('strong', 'loadout-slot-name', rule?.name || '空位'));
-            select.addEventListener('click', () => this.selectSlot(i)); slots.append(select);
+            select.addEventListener('click', () => this.selectSlot(i)); entry.append(select);
+            if (id) {
+                const remove = make('button', 'loadout-slot-remove');
+                remove.setAttribute('aria-label', `移出第${i + 1}位：${rule.name}`);
+                remove.title = `移出${rule.name}（可撤销）`;
+                const icon = make('span', '', '×'); icon.setAttribute('aria-hidden', 'true'); remove.append(icon);
+                remove.addEventListener('click', () => this.removeSlot(i)); entry.append(remove);
+            }
+            slots.append(entry);
         }
         slots.scrollLeft = scrollLeft;
         const summary = teamSummary(deck), box = this.get('summary'); box.replaceChildren();
