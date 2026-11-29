@@ -9,11 +9,9 @@ on:
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
 
-# Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
+# Each job requests only the permissions needed for its stage.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 # Allow only one concurrent deployment, skipping runs queued between the run in-progress and latest queued.
 # However, do NOT cancel in-progress runs as we want to allow these production deployments to complete.
@@ -22,12 +20,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Single deploy job since we're just deploying
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
     runs-on: ubuntu-latest
+    outputs:
+      artifact_id: ${{ steps.upload.outputs.artifact_id }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -43,13 +39,59 @@ jobs:
       - name: Run defense contracts
         working-directory: site/game/etowaria-defense
         run: npm test
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
       - name: Upload artifact
+        id: upload
         uses: actions/upload-pages-artifact@v3
         with:
           # Upload entire repository
           path: '.'
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+      # Upload finalization can precede artifact discovery. Do not publish until
+      # this run's exact uploaded artifact is visible; never hide a timeout.
+      - name: Wait for Pages artifact
+        uses: actions/github-script@v8
+        timeout-minutes: 3
+        env:
+          PAGES_ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}
+        with:
+          retries: 3
+          script: |
+            const expectedId = process.env.PAGES_ARTIFACT_ID;
+            if (!expectedId) throw new Error('The build did not return a Pages artifact ID.');
+            for (let attempt = 1; attempt <= 12; attempt++) {
+              const { data } = await github.rest.actions.listWorkflowRunArtifacts({
+                ...context.repo, run_id: context.runId, per_page: 100
+              });
+              const matches = data.artifacts.filter(artifact => artifact.name === 'github-pages');
+              if (matches.length > 1) throw new Error('Multiple Pages artifacts exist for this run.');
+              const artifact = matches[0];
+              if (artifact) {
+                if (String(artifact.id) !== expectedId) throw new Error('Pages artifact ID does not match the build output.');
+                if (artifact.expired) throw new Error('The Pages artifact has expired; rebuild the site.');
+                if (artifact.size_in_bytes > 0) {
+                  core.info(`Pages artifact ${expectedId} is ready for deployment.`);
+                  return;
+                }
+              }
+              if (attempt < 12) {
+                core.info(`Pages artifact is not visible yet (${attempt}/12); checking again in 5 seconds.`);
+                await new Promise(resolve => setTimeout(resolve, 5000));
+              }
+            }
+            throw new Error('Pages artifact did not become available within 12 checks.');
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
