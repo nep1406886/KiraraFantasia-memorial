@@ -1,4 +1,4 @@
-import { LEVELS, ENDLESS, UNIT_RULES, ENEMY_RULES, SAVE_KEY, DECK_KEY, DECK_SIZE, DECK_ORDER, ACHIEVEMENTS, canOpenLevel, levelById, unlockedUnits } from "../data/campaign.js?v=20261129-2";
+import { LEVELS, ENDLESS, UNIT_RULES, ENEMY_RULES, SAVE_KEY, DECK_KEY, DECK_SIZE, DECK_ORDER, ACHIEVEMENTS, canOpenLevel, levelById, unlockedUnits } from "../data/campaign.js?v=20261129-4";
 import { evaluateChallenge } from "./challenge-evaluator.js";
 import { emptyEvolution, normalizeEvolution } from '../../../core/evolution.js';
 

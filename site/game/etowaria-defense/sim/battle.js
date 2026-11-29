@@ -1,4 +1,4 @@
-import { TICK, UNIT_RULES, ENEMY_RULES, ENDLESS_ROSTER, DECK_ORDER, ENDLESS_MILESTONES } from "../data/campaign.js?v=20261129-2";
+import { TICK, UNIT_RULES, ENEMY_RULES, ENDLESS_ROSTER, DECK_ORDER, ENDLESS_MILESTONES } from "../data/campaign.js?v=20261129-4";
 import { attackContains, healingContains, burstContains, areaContains, ATTACK_BACK_REACH } from "./targeting.js";
 import { terrainFor, terrainActive, terrainPhase, terrainStatus, TERRAIN_RULES } from "../data/terrain.js";
 import { EVOLUTION_POWER, EVOLUTION_HEALTH, DEFENSE_EVOLUTION_SECONDS, defenseEvolutionCost } from '../../../core/evolution.js';
@@ -483,7 +483,7 @@ export class Battle {
         }
         if (active(enemy.burnUntil, this.time) && this.time + EPS >= enemy.nextBurn) {
             enemy.nextBurn = this.time + .5;
-            this.damageEnemy(enemy, Math.max(1, Math.round(enemy.burnDps * .5)), "burn");
+            this.damageEnemy(enemy, enemy.burnDps * .5, "burn");
             if (!this.enemies.has(enemy.id) || enemy.state === "reviving") { return; }
         }
         if (active(enemy.stunUntil, this.time)) { enemy.state = "stunned"; enemy.targetId = null; return; }
@@ -710,13 +710,14 @@ export class Battle {
         const kind = rule.kind === "shooter" ? "shoot" : rule.kind === "lobber" ? "lob" : "melee";
         const shots = kind === "shoot" && rule.volley ? rule.volley : 1;
         for (let i = 0; i < shots; i++) {
-            this.pending.push({ kind, at: this.time + rule.windup + i * (rule.volleyGap || 0), source: unit.id, target: target.id, special, shot: i });
+            this.pending.push({ kind, at: this.time + rule.windup + i * (rule.volleyGap || 0), source: unit.id, target: target.id, special, shot: i,
+                ...(kind === 'shoot' ? { laneRow: target.row } : {}) });
         }
         if (kind === "shoot" && rule.multi) {
             const gap = rule.multi.gap || 0;
             const lanes = [target.row];
             for (let r = Math.max(0, unit.row - rule.multi.rows); r <= Math.min(this.level.rows - 1, unit.row + rule.multi.rows); r++) {
-                if (r === unit.row) { continue; }
+                if (r === target.row) { continue; }
                 const laneTarget = this.targetOnRow(unit, rule, r);
                 if (!laneTarget) { continue; }
                 lanes.push(r);
@@ -812,17 +813,21 @@ export class Battle {
             return;
         }
         const target = this.enemies.get(action.target) || this.targetFor(unit, rule);
-        if (action.kind === "lob") {
+        if (action.kind === "lob" && action.special?.type !== 'wave') {
             const aim = target && target.state !== "reviving" && attackContains(unit, target, rule) ? target : this.targetFor(unit, rule);
             if (!aim) { return; }
+            const special = action.special;
+            const multiplier = special?.type === 'power' || special?.type === 'critical' ? special.multiplier : 1;
+            const damage = special?.type === 'expose' && special.damage ? special.damage : rule.damage * multiplier;
             const lob = { id: this.id("lob-"), source: unit.id, unitType: unit.type, row: unit.row, targetId: aim.id,
-                x: aim.x, landAt: this.time + rule.flight, damage: rule.damage, special: action.special };
+                x: aim.x, landAt: this.time + rule.flight, damage, special,
+                onHit: this.skillOnHit(special, { ...(rule.onHit || {}) }), pierceArmor: !!rule.pierceArmor };
             this.lobs.set(lob.id, lob);
             this.emit("lob", { id: lob.id, source: unit.id, targetId: aim.id, row: unit.row, flight: rule.flight, special: action.special?.type || null });
             return;
         }
         const special = action.special;
-        if (action.kind === "shoot") {
+        if (action.kind === "shoot" || action.kind === 'lob' && special?.type === 'wave') {
             const wave = special?.type === "wave";
             const multiplier = special?.type === "power" || special?.type === "critical" ? special.multiplier : 1;
             const laneRow = Number.isInteger(action.laneRow) ? action.laneRow : unit.row;
@@ -836,9 +841,9 @@ export class Battle {
             }
             const projectile = { id: this.id("projectile-"), source: unit.id, unitType: unit.type,
                 row: laneRow, x: unit.col + .22, previousX: unit.col + .22, targetId: shotTarget.id,
-                speed: rule.projectileSpeed * (wave ? .8 : 1), damage: wave ? special.damage : rule.damage * multiplier,
+                speed: (rule.projectileSpeed || 14) * (wave ? .8 : 1), damage: wave ? special.damage : rule.damage * multiplier,
                 createdAt: this.time, pierce: !!rule.pierce || wave, wave, critical: special?.type === "critical",
-                pierceBoost: rule.pierceArmorDamageBoost || 1,
+                pierceArmor: !!rule.pierceArmor, pierceBoost: rule.pierceArmorDamageBoost || 1,
                 hit: [], onHit: this.skillOnHit(special, { ...(rule.onHit || {}) }), splash: rule.splash || 0, splashDamage: rule.splashDamage || 0, shot: action.shot };
             this.projectiles.set(projectile.id, projectile);
             this.emit("projectile", { ...projectile, hit: undefined });
@@ -987,7 +992,7 @@ export class Battle {
                 if (this.rollSleep(enemy, sleepRule)) {
                     this.emit("status", { id: enemy.id, statuses: ["stun"], source: projectile.source });
                 }
-                this.hitEnemy(enemy, projectile.damage, projectile.source, { onHit, critical: projectile.critical, pierceBoost: projectile.pierceBoost || 1 });
+                this.hitEnemy(enemy, projectile.damage, projectile.source, { onHit, critical: projectile.critical, pierceArmor: projectile.pierceArmor, pierceBoost: projectile.pierceBoost || 1 });
                 if (projectile.splash > 0) { this.splash(enemy, projectile.row, projectile.splash, projectile.splashDamage, projectile.source, {}); }
             }
             if (strikeCount > 0 && !projectile.pierce) {
@@ -1024,12 +1029,18 @@ export class Battle {
             }
             this.emit("lobLanded", { id: lob.id, row: lob.row, x: lob.x, hit: victim?.id || null, source: lob.source });
             if (!victim) { continue; }
-            const onHit = { ...(rule.onHit || {}) };
-            this.skillOnHit(lob.special, onHit);
+            // In-flight attacks retain the launcher's evolution and equipment even after recall.
+            const onHit = { ...(lob.onHit || this.skillOnHit(lob.special, { ...(rule.onHit || {}) })) };
             const { splash, splashDamage } = onHit;
             delete onHit.splash; delete onHit.splashDamage;
-            this.hitEnemy(victim, rule.damage, lob.source, { onHit });
-            if (splash) { this.splash(victim, lob.row, splash, splashDamage, lob.source, rule.onHit?.slow ? { slow: rule.onHit.slow, slowDuration: rule.onHit.slowDuration } : {}); }
+            let damage = lob.damage;
+            if (!lob.onHit) {
+                // Old checkpoints stored the base damage and the unresolved special separately.
+                if (['power', 'critical'].includes(lob.special?.type)) damage *= lob.special.multiplier;
+                if (lob.special?.type === 'expose' && lob.special.damage) damage = lob.special.damage;
+            }
+            this.hitEnemy(victim, damage, lob.source, { onHit, pierceArmor: lob.pierceArmor, critical: lob.special?.type === 'critical' });
+            if (splash) { this.splash(victim, lob.row, splash, splashDamage, lob.source, onHit.slow ? { slow: onHit.slow, slowDuration: onHit.slowDuration } : {}); }
         }
     }
 
@@ -1245,9 +1256,12 @@ export class Battle {
         if(!evolved)return rule;
         if(!this._evolvedRules.has(type)){
             const grown={...rule,hp:Math.round(rule.hp*EVOLUTION_HEALTH)};
-            for(const key of ['damage','healing','shield','maxShield'])if(rule[key])grown[key]=Math.round(rule[key]*EVOLUTION_POWER);
+            for(const key of ['damage','healing','shield','maxShield','splashDamage','healShield'])if(rule[key])grown[key]=Math.round(rule[key]*EVOLUTION_POWER);
             if(rule.special?.damage)grown.special={...rule.special,damage:Math.round(rule.special.damage*EVOLUTION_POWER)};
-            if(rule.onHit?.burn)grown.onHit={...rule.onHit,burn:rule.onHit.burn*EVOLUTION_POWER};
+            if(rule.onHit){
+                grown.onHit={...rule.onHit};
+                for(const key of ['burn','splashDamage'])if(rule.onHit[key])grown.onHit[key]=Math.round(rule.onHit[key]*EVOLUTION_POWER);
+            }
             this._evolvedRules.set(type,Object.freeze(grown));
         }
         return this._evolvedRules.get(type);

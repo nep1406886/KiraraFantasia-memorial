@@ -1,5 +1,6 @@
-import { DECK_SIZE, UNIT_RULES } from '../data/campaign.js';
-import { LoadoutState, STANDARD_DECK, cleanDeck, filterCards, teamSummary } from './loadout-state.js';
+import { DECK_SIZE, UNIT_RULES } from '../data/campaign.js?v=20261129-4';
+import { LoadoutState, STANDARD_DECK, TACTICAL_PRESETS, cleanDeck, filterCards, teamSummary } from './loadout-state.js?v=20261129-4';
+import { cardSummary } from '../data/card-rules.js';
 
 const PAGE_SIZE = 36;
 const KEY = 'etowaria-defense.loadouts.v1';
@@ -194,7 +195,7 @@ export class Loadout {
             const cost = make('b', 'loadout-cost', rule.cost); cost.title = `${rule.cost} 应援`;
             button.append(art, cost, make('strong', 'loadout-name', rule.name),
                 make('span', 'loadout-role', rule.role),
-                make('span', 'loadout-work', unit?.work || '守望设施'), make('span', 'loadout-add'));
+                make('span', 'loadout-work loadout-stat', cardSummary(rule)), make('span', 'loadout-add'));
             button.title = `${rule.name} · ${unit?.work || '守望设施'} · ${rule.help}`;
             button.addEventListener('click', event => this.toggle(id, event.detail === 0));
             const favorite = make('button', 'loadout-star', this.favorites.has(id) ? '★' : '☆');
@@ -271,7 +272,8 @@ export class Loadout {
     }
     renderPresets() {
         const host = this.get('recommended'); host.replaceChildren();
-        const presets = [['本关推荐', this.level.recommended || STANDARD_DECK], ['均衡守望', STANDARD_DECK], ['稳守反击', ['F01', 'F11', 'U12', 'U15', 'U02', 'U10', 'U06', 'F12']]];
+        const presets = [['本关推荐', this.level.recommended || STANDARD_DECK], ['均衡守望', STANDARD_DECK],
+            ...TACTICAL_PRESETS];
         for (const [label, deck] of presets) {
             const button = make('button', 'native-button compact', label); button.addEventListener('click', () => this.mutate(() => this.state.use(deck), `已使用「${label}」，可以撤销。`)); host.append(button);
         }

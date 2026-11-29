@@ -1,7 +1,7 @@
 import { DefenseStage } from "./stage.js";
 import { NativeModel } from "./native-model.js";
-import { ENEMY_RULES, UNIT_RULES, TICK } from "../data/campaign.js?v=20261129-2";
-import { Battle } from "../sim/battle.js?v=20261129-2";
+import { ENEMY_RULES, UNIT_RULES, TICK } from "../data/campaign.js?v=20261129-4";
+import { Battle } from "../sim/battle.js?v=20261129-4";
 import { RangePreview } from "./range-preview.js";
 import { TerrainView } from "./terrain-view.js";
 import { TERRAIN_RULES } from "../data/terrain.js";

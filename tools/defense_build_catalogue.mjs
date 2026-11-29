@@ -24,6 +24,9 @@ const playback = read('site/asset/battle/skill-playback.json').cards;
 const manifest = read('site/asset/models/manifest.json');
 const scenes = read('site/asset/uniqueskill/scene-index.json');
 const classes = ['战士', '魔法使', '僧侣', '骑士', '炼金术士'];
+const profiles = read('site/asset/rl/cards-rl.json').cards;
+const profileByCard = new Map(profiles.filter(card => card.profileZh).map(card => [card.id, card.profileZh]));
+const profileByCharacter = new Map(profiles.filter(card => card.profileZh).map(card => [card.characterZh, card.profileZh]));
 const elements = ['火', '水', '土', '风', '月', '阳'];
 const exists = path => fs.existsSync(new URL('site/' + path, root));
 const form = (cardId, resourceId, headId) => ({ cardId, resourceId, headId: headId || 0,
@@ -63,6 +66,10 @@ const units = [...legacy, ...additions];
 for (const unit of legacy) {
     const card = full.cards.find(card => card.id === unit.forms.base.cardId);
     unit.characterName = card.characterZh || card.character;
+}
+for (const unit of units) {
+    const profile = profileByCard.get(unit.forms.base.cardId) || profileByCharacter.get(unit.characterName);
+    if (profile) unit.profileBrief = (profile.replace(/\s+/g, ' ').trim().match(/[^。！？]+[。！？]?/g) || []).slice(0, 2).join('').slice(0, 180);
 }
 catalogue.units = units;
 catalogue.coverage = { characters: full.meta.characterCount, cards: full.cards.length,

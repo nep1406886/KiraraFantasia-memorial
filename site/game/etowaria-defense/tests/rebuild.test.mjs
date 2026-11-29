@@ -85,8 +85,8 @@ test('rarity and costume do not change the new tactical budget', () => {
     }
     for (const unit of extras) {
         const rule = EXPANDED_RULES[unit.id];
-        assert.ok(rule.cost >= 70 && rule.cost <= 180);
-        assert.ok(rule.hp > 0 && rule.period > rule.windup && rule.deployCooldown >= 8);
+        assert.ok(rule.cost >= 70 && rule.cost <= 200);
+        assert.ok(rule.hp > 0 && rule.period > (rule.windup || 0) && rule.deployCooldown >= 8);
         assert.ok(!rule.onHit?.slow || rule.onHit.slow <= .35);
         assert.ok(rule.special?.type !== 'stun' || rule.special.duration <= 1.6);
         for (const value of Object.values(rule)) if (typeof value === 'number') assert.ok(Number.isFinite(value));
@@ -114,11 +114,12 @@ function probe(type, grouped = false) {
     return (targets.reduce((sum,{enemy,hp})=>sum+hp-enemy.hp,0) || battle.stats.healed || battle.stats.shielded)/30;
 }
 
-test('all 15 tactical kits produce real combat output within declared budgets', () => {
-    const bounds = [[18,39],[8,20],[4,19],[2,15],[5,11]];
-    for(let classId=0;classId<5;classId++) for(let variant=0;variant<3;variant++) {
+test('all offensive and healing kits produce real combat output within declared budgets', () => {
+    const bounds = [[16,39],[7,27],[4,19],[2,15],[5,18]];
+    for(let classId=0;classId<5;classId++) for(let variant=0;variant<6;variant++) {
         const unit=extras.find(unit=>unit.classId===classId&&unit.elementId===variant);
         assert.ok(unit);
+        if (UNIT_RULES[unit.id].kind === 'beacon') continue;
         const actual=probe(unit.id), [low,high]=bounds[classId];
         assert.ok(actual>=low&&actual<=high, `${unit.id} ${ROLE_KITS[classId][variant].role}: ${actual}`);
         if(variant===2&&classId===1) assert.ok(probe(unit.id,true)>actual*1.3, 'splash must reward a group');

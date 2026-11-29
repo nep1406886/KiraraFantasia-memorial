@@ -1,6 +1,11 @@
-import { DECK_ORDER, DECK_SIZE, UNIT_RULES } from '../data/campaign.js';
+import { DECK_ORDER, DECK_SIZE, UNIT_RULES } from '../data/campaign.js?v=20261129-4';
 
 export const STANDARD_DECK = ['F01', 'U01', 'U02', 'U12', 'U10', 'U06', 'U15', 'F10'];
+export const TACTICAL_PRESETS = [
+    ['破甲束缚', ['F01', 'U01', 'U11', 'U10', 'U24', 'U15', 'U21', 'F12']],
+    ['三路合奏', ['F01', 'U01', 'U30', 'U16', 'U18', 'U12', 'U19', 'F10']],
+    ['易伤连射', ['F01', 'U01', 'U05', 'U21', 'U13', 'U15', 'U02', 'F10']]
+];
 const allowed = new Set(DECK_ORDER);
 export const cleanDeck = value => Array.isArray(value)
     ? [...new Set(value)].filter(id => allowed.has(id)).slice(0, DECK_SIZE) : [];
@@ -62,7 +67,7 @@ export function teamSummary(deck) {
     const rules = cleanDeck(deck).map(id => UNIT_RULES[id]);
     const economy = rules.some(rule => rule.kind === 'producer');
     const frontline = rules.some(rule => rule.kind === 'guard');
-    const damage = rules.some(rule => rule.damage > 0 && rule.kind !== 'burst');
+    const damage = rules.some(rule => rule.damage > 0 && ['fighter', 'shooter', 'lobber'].includes(rule.kind));
     const support = rules.some(rule => ['healer', 'shielder', 'beacon'].includes(rule.kind));
     return { economy, frontline, damage, support,
         average: rules.length ? Math.round(rules.reduce((sum, rule) => sum + rule.cost, 0) / rules.length) : 0,

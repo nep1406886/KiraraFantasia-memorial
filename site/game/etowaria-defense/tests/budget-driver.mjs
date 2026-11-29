@@ -37,7 +37,7 @@ export function playWithBudget(level, deck = level.recommended, policy = {}) {
     const supports = choices(["U17", "U16", "U15", "U18"], ["healer", "shielder", "beacon"]);
     act("F01", mid, 0);
     act(policy.initial || (cards.has("U01") ? "U01" : attackers.at(-1)), mid, 1);
-    act("F01", order[1], 0);
+    act(policy.reserve ? "F11" : "F01", order[1], 0);
     battle.start();
     for (let frame = 0; frame < 900 * 60 && battle.phase === "running"; frame++) {
         battle.collectAll();
@@ -48,11 +48,11 @@ export function playWithBudget(level, deck = level.recommended, policy = {}) {
             for (const enemy of enemies().sort((a, b) => a.x - b.x)) {
                 if (enemy.x < 1.6 || ENEMY_RULES[enemy.type].boss && enemy.x < 4) { if (act("F10", enemy.row, Math.max(0, Math.min(level.cols - 1, Math.round(enemy.x))))) { break; } }
             }
-            const producers = units().filter(unit => unit.type === "F01").length;
+            const producers = units().filter(unit => kindOf(unit) === "producer").length;
             const target = level.rows >= 5 ? level.rows : Math.min(level.rows, 3);
             if (producers < target && battle.time < 110) {
                 const row = order.find(lane => !battle.occupancy.has(`${lane}:0`));
-                if (row !== undefined) { act("F01", row, 0); }
+                if (row !== undefined) { act(policy.reserve ? "F11" : "F01", row, 0) || act("F01", row, 0); }
             }
             const building = producers < Math.min(4, target) && battle.time < 80;
             for (const row of lanes) {

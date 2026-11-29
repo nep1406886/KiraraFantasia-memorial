@@ -1,6 +1,7 @@
 import { COMPANION_RULES } from "./companions.js";
-import { EXPANDED_RULES } from "./roster-balance.js";
+import { EXPANDED_RULES } from "./roster-balance.js?v=20261129-4";
 import { EXPEDITION_LEVELS } from "./expeditions.js";
+import { finalizeCard } from "./card-rules.js";
 export const TICK = 1 / 60;
 export const SAVE_KEY = "etowaria-defense.campaign.v1";
 export const DECK_KEY = "etowaria-defense.deck.v1";
@@ -9,7 +10,7 @@ export const DECK_SIZE = 8;
 // Every card is an adaptation of the exact card's original skills (see
 // docs/etowaria-defense/10). `skill` names the original skill the periodic
 // special is drawn from; `every` counts the card's own attacks.
-export const UNIT_RULES = Object.freeze({
+const AUTHORED_RULES = {
     ...EXPANDED_RULES,
     ...COMPANION_RULES,
     F01: { id: "F01", name: "应援采集台", role: "经济", family: "设施", kind: "producer", cost: 40, deployCooldown: 7.5,
@@ -716,7 +717,8 @@ export const UNIT_RULES = Object.freeze({
         onHit: { slow: .25, slowDuration: 3, weaken: .3, weakenDuration: 4, delayAttack: .8 },
         special: { every: 4, type: "stun", duration: 1.4, skill: "だめでしょ、走ったら" },
         help: "降低敌人25%移速、30%攻击，并推迟下一击；每第4瓶短暂束缚。伤害不高，擅长让危险慢下来。" },
-});
+};
+export const UNIT_RULES = Object.freeze(Object.fromEntries(Object.entries(AUTHORED_RULES).map(([id, rule]) => [id, finalizeCard(rule)])));
 
 export const DECK_ORDER = ["F01", "U01", "U02", "U03", "U04", "U05", "U06", "U07", "U08", "U09", "U10",
     "U11", "U12", "U13", "U14", "U15", "U16", "U17", "U18", "U19", "U20", "U21", "U22", "U23", "U24",
@@ -986,7 +988,7 @@ export const LEVELS = Object.freeze([
             ...series(118, 5, [3, 1, 4, 2, 0], ["E02", "E16", "E01", "E09", "E16"], 3),
             ...series(158, 4, [2, 0, 4, 1, 3, 2], ["E16", "E09", "E01", "E02", "E16", "E04"], 4)],
         objective: "夜里没有天然应援，靠采集台自己产经济，守住快脚步的夜袭。",
-        challenge: { type: "collected", target: 400 }, optional: "单局收集 400 クリエ以上", openingTip: "开局先放两台应援采集台；夜晚没有天降クリエ，所有经济都要自己产。"
+        challenge: { type: "collected", target: 400 }, optional: "单局收集 400 クリエ以上", openingTip: "开局用采集台、珠辉和储备台组成经济与输出；随后逐步补齐各路应援台。夜晚没有天降应援，储备台的长期产出能支撑后续防线。"
     },
     {
         id: "2-1", chapter: 2, theme: "camp", title: "营灯下的魔偶", subtitle: "披着护甲的魔偶在夜色里前进。",
@@ -1129,7 +1131,7 @@ export const LEVELS = Object.freeze([
             spawn(228, 2, "E30", 6), spawn(232, 0, "E28", 6), ...series(238, 4, [4, 1, 3, 2], ["E29", "E27", "E25", "E28"], 6),
             spawn(272, 0, "E30", 7), ...series(276, 4, [2, 4, 1, 3], ["E29", "E27", "E28", "E25"], 7)],
         objective: "及时打断蓄能法师，守住最后一轮攻势。",
-        challenge: { type: "gates", target: 0 }, optional: "不消耗紧急结界", openingTip: "武田咏深的贯穿魔球能越过前排；兰普的麻痹可打断蓄能，优先照顾正在准备法术的敌人。"
+        challenge: { type: "gates", target: 0 }, optional: "不消耗紧急结界", openingTip: "先用纱路的灼烧药瓶建立范围输出，再补咏深的贯穿打到后排。兰普的束缚能打断蓄能；不要只铺控制而缺少伤害。"
     },
     {
         id: "3-1a", chapter: 3, theme: "night", title: "夜里的飞行队", subtitle: "飞翼盗账人成群掠过，双足小妖会跳过前排。",
@@ -1374,7 +1376,7 @@ export const LEVELS = Object.freeze([
             spawn(122, 2, "E40", 3), spawn(128, 0, "E40", 3),
             ...series(146, 5, [3, 1, 4], ["E40", "E40", "E40"], 4)],
         objective: "整场都是裂殖蘑菇怪：把每一只都引到防线中段再击倒，别让裂出的影子扑到门口。",
-        challenge: { type: "summonKills", target: 10 }, optional: "打倒至少 10 只裂出的召唤来客", openingTip: "炎魔法和灼烧药瓶的范围伤害最适合收拾裂出来的两只。"
+        challenge: { type: "summonKills", target: 10 }, optional: "打倒至少 10 只裂出的召唤来客", openingTip: "先铺纱路的灼烧药瓶，在裂殖亲体靠近前立好骑士。随后补炎魔法清理子体，单体会心留作后续补强。"
     },
     {
         id: "5-3", chapter: 5, theme: "dawn", title: "绷带阵", subtitle: "缠满绷带的魔偶排成一线，缓缓压来。",
@@ -1450,7 +1452,7 @@ export const LEVELS = Object.freeze([
             spawn(292, 0, "E42", 7), spawn(296, 4, "E41", 7), ...series(302, 4, [2, 1, 3, 0], ["E40", "E33", "E41", "E40"], 7),
             spawn(340, 2, "E42", 8), ...series(346, 4, [0, 4, 1, 3, 2], ["E41", "E40", "E33", "E41", "E40"], 8)],
         objective: "第五章终幕：击退嘿帮团女干部，守住黎明前的最后一班岗。",
-        challenge: { type: "defeated", target: 0 }, optional: "没有同伴倒下", openingTip: "首领躲在召唤物后投弹。咏深的贯穿能直接打到她，渚的破防提高集火效率；前排要有治疗，范围攻击负责清理小怪。"
+        challenge: { type: "defeated", target: 0 }, optional: "没有同伴倒下", openingTip: "先用纱路铺范围伤害，再补咏深贯穿，前排配治疗。渚的易伤适合防线成形后加入；只用易伤药瓶开局会缺少清怪能力。首领会躲在召唤物后投弹。"
     },
     ...EXPEDITION_LEVELS
 ]);

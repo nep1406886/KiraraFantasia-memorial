@@ -26,7 +26,7 @@ export function readJson(url) {
     return jsonCache.get(key);
 }
 
-export const loadCatalogue = () => readJson(new URL("units.json", DATA));
+export const loadCatalogue = () => readJson(new URL("units.json?v=20261129-4", DATA));
 
 export function loadRuntimeAssets() {
     if (!runtimePromise) {

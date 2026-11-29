@@ -503,12 +503,12 @@ test("original skill mechanics land: rock armor regen, battle cry, roar, weapon 
         assert.ok(wall.hp >= wall.maxHp + 90, `overheal lands (hp=${wall.hp}, cap=${wall.maxHp + 100})`);
         assert.ok(wall.hp <= wall.maxHp + 100, "overheal never exceeds its cap");
     }
-    // G32 knockbackBonusPct: U08 distance 1 × specialBonus 1.6 × knockback 1.4 = 2.24.
+    // G32 scales the authored knockback with both of its independent bonuses.
     {
         const battle = new Battle(fixture({ spawns: [] }), { deck: ["U08", "G32"] });
         battle.deploy("U08", 0, 3); battle.deploy("G32", 0, 3);
         const distance = battle.unitRule([...battle.units.values()][0]).special.distance;
-        assert.ok(Math.abs(distance - 2.24) < 1e-9, `G32 distance ${distance}`);
+        assert.ok(Math.abs(distance - UNIT_RULES.U08.special.distance * 1.6 * 1.4) < 1e-9, `G32 distance ${distance}`);
     }
 });
 test("waveLane, lastStand, immuneStun and sleepChance passives land (原作被动)", () => {
@@ -729,11 +729,11 @@ test("the six new companions cover distinct combat archetypes", () => {
     // U29 蓄力猛击 fighter, U30 全体烈焰 shooter, U31 风压骑士 guard,
     // U32 大量回复 healer, U33 净化前锋 cleave fighter, U34 迅捷斗士 fighter.
     assert.equal(UNIT_RULES.U29.special.multiplier, 2.8);
-    assert.equal(UNIT_RULES.U30.multi.rows, 2);
+    assert.equal(UNIT_RULES.U30.multi.rows, 1, 'three-lane coverage reaches one adjacent lane on each side');
     assert.ok(UNIT_RULES.U31.special.distance > 0 && UNIT_RULES.U31.hp >= 900);
     assert.ok(UNIT_RULES.U32.healing > UNIT_RULES.U15.healing, "花名 must out-heal 由乃");
     assert.ok(UNIT_RULES.U33.cleave && UNIT_RULES.U33.special.vulnerable > 0);
-    assert.equal(UNIT_RULES.U34.period, .8);
+    assert.ok(UNIT_RULES.U34.period < UNIT_RULES.U29.period, 'rapid duelist attacks more frequently than the charged fighter');
     // Their catalogue entries bind real original cards with icons and models.
     const catalogue = JSON.parse(readFileSync(new URL("../site/game/etowaria-defense/data/units.json", import.meta.url), "utf8"));
     for (const id of ["U29", "U30", "U31", "U32", "U33", "U34"]) {
@@ -777,11 +777,11 @@ test("new companions execute their own periodic attacks and capped tempo", () =>
     sonya.attacks = 2; sonya.nextAction = 0; battle.updateUnit(sonya);
     const strike = battle.pending.find(action => action.source === sonya.id);
     assert.equal(strike.special.type, "power");
-    const hp = enemy.hp; battle.resolveAction(strike); assert.equal(hp - enemy.hp, 77);
+    const hp = enemy.hp; battle.resolveAction(strike); assert.equal(hp - enemy.hp, Math.round(UNIT_RULES.U88.damage * strike.special.multiplier));
     mio.attacks = 100; assert.equal(battle.cadence(mio, 1), .72);
     mio.haste = .3; mio.hasteUntil = 5; assert.equal(battle.cadence(mio, 1), .7);
     const next = sonya.nextAction; enemy.hp = 1; battle.hitEnemy(enemy, 1, sonya.id);
-    assert(Math.abs(sonya.nextAction - (next - 1.05 * .35)) < 1e-8);
+    assert(Math.abs(sonya.nextAction - (next - UNIT_RULES.U88.period * UNIT_RULES.U88.hasteOnKill)) < 1e-8);
 });
 test("camp protection covers adjacent friends once and expires on removal", () => {
     const battle = new Battle(fixture({ rows: 3 }), { deck: ["U91", "U12"] });
@@ -827,7 +827,15 @@ test("stored income has a slower payback and higher long-run yield per cell", ()
 });
 
 const runs = [];
-const played = LEVELS.map(level => ({ level, run: playWithBudget(level) }));
+// Follow the visible opening tips: stored income at night, then area damage
+// against healers/splitters before investing in a single-target back line.
+const openingPolicies = {
+    '1-7': { reserve: true },
+    '3-2': { initial: 'U20', attackers: ['U20', 'U03', 'U06', 'U24'] },
+    '5-2': { initial: 'U20', attackers: ['U20', 'U06', 'U04'] },
+    '5-6': { initial: 'U20', attackers: ['U20', 'U03', 'U21', 'U06'] }
+};
+const played = LEVELS.map(level => ({ level, run: playWithBudget(level, level.recommended, openingPolicies[level.id]) }));
 for (const { level, run } of played) {
     console.error(`${level.id} ${run.battle.phase} t=${run.battle.time.toFixed(0)} kills=${run.battle.stats.kills}/${level.spawns.length} gates=${run.battle.stats.gatesUsed} lost=${run.battle.stats.defeatedUnits} deployed=${run.battle.stats.deployed}`);
 }

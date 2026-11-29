@@ -1,8 +1,8 @@
-import { createCompanionGallery } from './companions.js';
-import { loadCatalogue, portraitMarkup, siteUrl, uiUrl } from "./assets.js";
+import { createCompanionGallery } from './companions.js?v=20261129-4';
+import { loadCatalogue, portraitMarkup, siteUrl, uiUrl } from "./assets.js?v=20261129-4";
 import { loadBones } from "./load-shell.js";
 import { AudioDirector } from "./audio.js";
-import { UNIT_RULES } from "../data/campaign.js?v=20261129-2";
+import { UNIT_RULES } from "../data/campaign.js?v=20261129-4";
 import { readDisplaySettings, applyDisplaySettings } from './display-settings.js';
 import { se as defenseSE, setSeVolume as setSynthVolume, unlock as unlockSynth } from "../../../core/audio.js";
 globalThis.__defenseSE = defenseSE;
@@ -67,7 +67,7 @@ async function openCampaign(mode) {
     const epoch = state.epoch;
     try {
         if (!campaign) {
-            const { Campaign } = await import("./campaign.js?v=20261129-3");
+            const { Campaign } = await import("./campaign.js?v=20261129-4");
             if (epoch !== state.epoch) { return; }
             campaign = new Campaign({ host: $("campaign-screen"), catalogue: state.catalogue, audio,
                 manualClock: REVIEW_CLOCK, onSettings: openSettings,

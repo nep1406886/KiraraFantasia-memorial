@@ -1,7 +1,7 @@
-import { LEVELS, CHAPTERS, ENDLESS, UNIT_RULES, ENEMY_RULES, ENEMY_FIRST_SEEN, DECK_ORDER, GEAR_ORDER, DECK_SIZE, SAVE_KEY, TOWN_RULES, ENDLESS_MILESTONES, ACHIEVEMENTS, levelById } from "../data/campaign.js?v=20261129-2";
+import { LEVELS, CHAPTERS, ENDLESS, UNIT_RULES, ENEMY_RULES, ENEMY_FIRST_SEEN, DECK_ORDER, GEAR_ORDER, DECK_SIZE, SAVE_KEY, TOWN_RULES, ENDLESS_MILESTONES, ACHIEVEMENTS, levelById } from "../data/campaign.js?v=20261129-4";
 import { renderTerrainMap } from "./terrain-map.js";
 import { terrainFor } from "../data/terrain.js";
-import { CampaignSave } from "./campaign-save.js?v=20261129-2";
+import { CampaignSave } from "./campaign-save.js?v=20261129-4";
 import { evaluateChallenge } from "./challenge-evaluator.js";
 import { portraitMarkup, siteUrl } from "./assets.js";
 import { withCardForm } from "../../../core/card-forms.js";
@@ -12,13 +12,15 @@ import { ICONS } from "./icons.js";
 import { captureEnemyIcon, loadEnemyIcons, storeEnemyIcons } from "../render/enemy-icons.js";
 // 纸面骨架屏：进关载入卡的占位骨条，与观察模式载入卡共用 load-shell 的样式契约。
 import { loadBones } from "./load-shell.js";
-import { Loadout } from './loadout.js?v=20261129-3';
-import { STANDARD_DECK, filterCards } from './loadout-state.js';
+import { Loadout } from './loadout.js?v=20261129-4';
+import { STANDARD_DECK, filterCards } from './loadout-state.js?v=20261129-4';
+import { showCardDetail } from './card-detail.js';
+import { cardSummary, tacticalAdvice } from '../data/card-rules.js';
 
 // 战斗模块在进入关卡时按需加载；模块系统自己会缓存，这里只收敛
 // 三处重复的动态导入与解构。
 let battleModule;
-const loadBattle = () => battleModule ||= import("../sim/battle.js?v=20261129-2");
+const loadBattle = () => battleModule ||= import("../sim/battle.js?v=20261129-4");
 
 const DEFAULT_DECK = STANDARD_DECK;
 const WAVE_LABEL = level => level.endless ? "不限波次" : `${level.waves}波`;
@@ -241,31 +243,7 @@ export class Campaign {
     filterDeck() { this.loadout.refreshFilter(); }
 
     showCardForms(id = this.unit(this.deckFocus) ? this.deckFocus : this.deckChoice.find(id => this.unit(id)) || "U01") {
-        const card = this.unit(id), dialog = this.formDialog;
-        if (!card) {
-            const rule = UNIT_RULES[id]; if (!rule) return;
-            const heading = document.createElement('h2'); heading.textContent = rule.name;
-            const copy = document.createElement('p'); copy.textContent = `${rule.cost} 应援 · ${rule.help}`;
-            const close = document.createElement('button'); close.className = 'native-button'; close.textContent = '返回编队';
-            close.addEventListener('click', () => dialog.close()); dialog.replaceChildren(heading, copy, close); dialog.showModal(); return;
-        }
-        const image = document.createElement('img'); image.className = 'card-form-art'; image.alt = card.name + '完整卡面';
-        const copy = document.createElement('div'), heading = document.createElement('h2'), description = document.createElement('p');
-        heading.textContent = card.name; description.textContent = `★${card.rarity} · ${card.work} · ${UNIT_RULES[id].help}`;
-        const controls = document.createElement('div'); controls.className = 'card-form-controls';
-        for (const [form, label] of [['base', '进化前'], ['evolved', '进化后 · 预览']]) {
-            if (!card.forms?.[form]) continue;
-            const button = document.createElement('button'); button.type = 'button'; button.className = 'native-button';
-            button.textContent = label; button.dataset.form = form;
-            button.addEventListener('click', () => {
-                image.src = siteUrl(card.forms[form].card || card.forms[form].icon);
-                for (const child of controls.children) child.setAttribute('aria-pressed', String(child === button));
-            }); controls.append(button);
-        }
-        const hint = document.createElement('p'); hint.textContent = '进化在本场巡守中完成：部署伙伴，驻场20秒后，用应援换取新的身影与能力。新的巡守从进化前开始。';
-        const close = document.createElement('button'); close.type = 'button'; close.className = 'native-button primary'; close.textContent = '返回编队';
-        close.addEventListener('click', () => dialog.close()); copy.append(heading,description,controls,hint,close);
-        dialog.replaceChildren(image,copy); controls.firstChild?.click(); dialog.showModal();
+        showCardDetail(this.formDialog, this.unit(id), UNIT_RULES[id], siteUrl);
     }
 
     unitArt(id) {
@@ -654,7 +632,7 @@ export class Campaign {
         this.seenEnemyHints = new Set();
         this.audio.unlock();
         try {
-            const { BattleView } = await import("../render/battle-view.js?v=20261129-2");
+            const { BattleView } = await import("../render/battle-view.js?v=20261129-4");
             if (epoch !== this.epoch || this.disposed) { return; }
             const catalogue = { ...this.catalogue, units:this.catalogue.units.map(unit => this.unit(unit.id)) };
             const view = await BattleView.create({ level, deck, catalogue, audio: this.audio,
@@ -973,7 +951,7 @@ export class Campaign {
         this.get("tip").classList.toggle("invalid", !!controls.preview && !controls.preview.valid);
         this.text("selected-name", controls.recall ? "召回" : rule?.name || "");
         this.text("selected-help", controls.recall ? state.phase === "setup" ? "准备阶段全额退还。" : "开战后不退还费用。"
-            : rule?.kind === "gear" ? `点已部署的同伴佩戴。${rule.help}` : rule?.help || "");
+            : rule?.kind === "gear" ? `点已部署的同伴佩戴。${rule.help}` : rule ? `${cardSummary(rule)}。${tacticalAdvice(rule).synergy}` : "");
         this.get("range-caption").hidden = !controls.preview;
         this.text("range-caption", controls.preview ? `第${controls.preview.row + 1}路，第${controls.preview.col + 1}格：${controls.preview.text}${controls.preview.valid ? "" : `。${controls.preview.reason}`}` : "");
         this.get("placement-actions").hidden = !controls.touchConfirm;

@@ -1,5 +1,5 @@
 import { siteUrl } from './assets.js';
-import { UNIT_RULES } from '../data/campaign.js';
+import { UNIT_RULES } from '../data/campaign.js?v=20261129-4';
 import { withCardForm, readFormPreferences, formName, saveFormPreference } from '../../../core/card-forms.js';
 
 // The gallery owns browsing and the six observation slots, never campaign growth.
