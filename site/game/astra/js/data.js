@@ -13,6 +13,12 @@ export const TIER_LABELS = {
   epic: '恒星',
 };
 
+export function canEquip(character, weapon) {
+  if (!weapon || weapon.classId !== character.classId) return false;
+  if (!(weapon.charaId > 0)) return true;
+  return [character.cardId,character.baseCardId,character.evolvedCardId].some(id=>id && Number(id)===Number(weapon.charaId));
+}
+
 export const BOONS = [
   { id: 'first-light', name: '初光之种', desc: '所有攻击造成的伤害提高 18%。', tag: '全攻击 · 力量', color: '#dfb465', icon: '✦', tier: 'common', stat: 'damage', value: .18 },
   { id: 'clear-sky', name: '晴空的瞳孔', desc: '所有攻击的暴击概率增加 12%。', tag: '全攻击 · 暴击', color: '#e6bf79', icon: '◇', tier: 'common', stat: 'crit', value: .12 },

@@ -10,11 +10,11 @@ export const START_ROOM = 'dawn-gate';
 
 export const WORLD_ROOMS = [
   room({ id: 'dawn-gate', name: '黎明回廊', subtitle: '苍翠庭园 · 旅途从一盏灯开始', biome: 'forest', width: 1800, height: 900, ground: 790, map: { x: 0, y: 0 },
-    platforms: [p(400, 660, 260), p(770, 530), p(1140, 400, 300)],
+    platforms: [p(285, 660, 460), p(777, 530, 290), p(1085, 400, 350)],
     rest: { x: 230, y: 790, name: '归航之灯' },
     spawns: [spawn('sprout', 850, 790), spawn('runner', 1250, 790)] }),
   room({ id: 'moss-gallery', name: '苔光长廊', subtitle: '苍翠庭园 · 路在枝叶之间分开', biome: 'forest', width: 2350, height: 1040, ground: 930, map: { x: 1, y: 0 },
-    platforms: [p(400, 800, 260), p(770, 670, 260), p(1140, 540), p(1510, 670, 270), p(1900, 800, 260)],
+    platforms: [p(285, 800, 430), p(748, 670, 260), p(1040, 540, 460), p(1490, 670, 255), p(1830, 800, 330)],
     hazards: [{ x: 1450, y: 930, w: 95, type: 'thorns' }],
     spawns: [spawn('sprout', 650, 930), spawn('bomber', 900, 670), spawn('wolf', 1500, 930), spawn('moth', 1850, 930)] }),
   room({ id: 'bough-spire', name: '风枝螺旋塔', subtitle: '苍翠庭园 · 登高，打开来时的路', biome: 'forest', width: 1560, height: 1540, ground: 1430, map: { x: 1, y: -1 },
@@ -151,7 +151,7 @@ Object.assign(byId.get('tide-aqueduct').hazards[0],{period:5.8,phase:0,duration:
 // Preserve original platform/spawn indices so an existing save keeps its loot
 // and defeated identities. Add lower loops and lookout nests after that spine.
 const additions = {
-  'dawn-gate': { platforms: [p(690,790-65,190),p(1350,660,260)], spawns: [spawn('bomber',1460,660)] },
+  'dawn-gate': { platforms: [p(700,725,148),p(1375,660,295)], spawns: [spawn('bomber',1460,660)] },
   'moss-gallery': { platforms: [p(1040,800,320),p(1620,540,310),p(1940,410,230)], spawns: [spawn('healer',1210,800),spawn('lancer',1740,540)] },
   'bough-spire': { platforms: [p(170,1040,250),p(170,780,240),p(1030,650,300)], spawns: [spawn('lancer',1150,650),spawn('sprout',320,1040)] },
   'ivory-atrium': { platforms: [p(680,870,300),p(1350,870,360),p(1510,480,300)], spawns: [spawn('bomber',820,870),spawn('sniper',1650,480)] },
@@ -236,6 +236,29 @@ connect('comet-walk',[1860,500],'starglass-lab',[80,1340]);
 connect('starglass-lab',[1300,430],'mirror-archive',[1210,750],{shortcut:'cometGate'});
 connectCastle(connect,id=>byId.get(id));
 
+// Both directions use the same seam and the original door's access rules.
+function joinRoad(left, right) {
+  const out = left.doors.find(d => d.to === right.id);
+  const back = right.doors.find(d => d.id === out.arrival);
+  const dx = left.width - 40 - 32, dy = out.y - back.y;
+  out.walk = {side:1, edge:left.width-40, dx, dy};
+  back.walk = {side:-1, edge:32, dx:-dx, dy:-dy};
+  if (out.y !== left.ground) {
+    const lane = left.platforms.filter(p => !p.moving && p.y === out.y && p.x <= out.x && p.x+p.w >= out.x);
+    const end = Math.max(...lane.map(p => p.x+p.w));
+    left.platforms.push({x:end-8, y:out.y, w:left.width-end-14, walkway:true});
+  }
+}
+for (const left of WORLD_ROOMS) {
+  const road = left.doors.find(d => d.x >= left.width-100 && d.y === left.ground &&
+    getRoom(d.to).doors.some(back => back.id === d.arrival && back.x <= 100 && back.y === getRoom(d.to).ground));
+  if (road) joinRoad(left,getRoom(road.to));
+}
+for (const {id} of DISTRICTS) {
+  for (const [from,to] of [['entry','hall'],['hall','tower'],['gallery','vault']])
+    joinRoad(getRoom(`${id}-${from}`),getRoom(`${id}-${to}`));
+}
+
 export function getRoom(id) { return byId.get(id) || null; }
 
 export function nextObjective(exploration){
@@ -246,7 +269,7 @@ export function nextObjective(exploration){
 }
 
 export function createExploration() {
-  return { castleVersion:1, visited: [], rooms: {}, flags: {}, lamps:[], checkpoint: START_ROOM };
+  return { castleVersion:1, chamberEdition:2, visited: [], rooms: {}, flags: {}, lamps:[], checkpoint: START_ROOM };
 }
 
 export function migrateExploration(exploration){

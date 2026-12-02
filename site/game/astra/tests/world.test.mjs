@@ -2,9 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WORLD_ROOMS, START_ROOM, getRoom, createExploration, enterRoomState, doorStatus, unlockBoss } from '../js/world.js';
 import { ENEMY_TYPES } from '../js/enemy-data.js';
-import { landOnPlatforms, lerp } from '../js/math.js';
+import { landOnPlatforms, lerp, saveFooting, resumePosition } from '../js/math.js';
 import {encounterProfile,relicValue,hazardPhase,applyUpdraft} from '../js/encounters.js';
 import {DISTRICTS} from '../js/castle-world.js';
+
+test('continuing a redesigned room keeps the old floor; a saved lift follows its reset position',()=>{
+  const hall=getRoom('clock-hall'), old={x:400,y:hall.ground-130};
+  const restored=resumePosition(hall,old);
+  assert.equal(restored.y,old.y);assert.ok(restored.grounded);
+  assert.ok(hall.platforms.some(p=>p.y===restored.y&&restored.x>=p.x&&restored.x<=p.x+p.w));
+  assert.deepEqual(resumePosition(hall,{...old,footing:null}),{...old,grounded:false});
+  const moving=hall.platforms.map(p=>({...p}));const lift=moving.find(p=>p.guide==='lift');lift.y+=71;
+  const player={x:lift.x+37,y:lift.y,grounded:true};const footing=saveFooting({...hall,platforms:moving},player);
+  assert.deepEqual(resumePosition(hall,{...player,footing}),{x:player.x,y:lift.y-71,grounded:true});
+});
 
 function reachableRooms(exploration) {
   const reached = new Set([START_ROOM]), queue = [START_ROOM];
@@ -192,7 +203,7 @@ test('optional danger rooms offer treasure while ten rest points anchor the worl
 
 test('optional ferries stay inside their room and have a static boarding ledge', () => {
   const ferries = WORLD_ROOMS.flatMap(room => room.platforms.filter(p => p.moving).map(platform => ({ room, platform })));
-  assert.equal(ferries.length, 14);
+  assert.equal(ferries.length, 16);
   assert.equal(new Set(ferries.map(({ room }) => room.biome)).size, 4);
   for (const { room, platform } of ferries) {
     const rx = Math.abs(platform.rangeX || 0), ry = Math.abs(platform.rangeY || 0);
@@ -228,14 +239,14 @@ test('room routes vary pacing and landmarks while increased platform count canno
   assert.equal(new Set(WORLD_ROOMS.filter(r=>r.landmark).map(r=>r.landmark)).size,8);
   for(const room of WORLD_ROOMS){
     assert.ok(room.route&&encounterProfile(room).notice>=650);
-    const count=room.platforms.filter(p=>!p.moving).length,value=relicValue(room);
+    const count=room.platforms.filter(p=>!p.moving&&!p.walkway).length,value=relicValue(room);
     assert.ok(value.heal*count<=18&&value.energy*count<=40,room.id);
     assert.ok(value.heal>0&&value.energy>0,room.id);
   }
 });
 
 test('updrafts provide an optional ascent without lifting grounded, dashing or plunging players',()=>{
-  const rooms=WORLD_ROOMS.filter(r=>r.updrafts?.length);assert.equal(rooms.length,2);
+  const rooms=WORLD_ROOMS.filter(r=>r.updrafts?.length);assert.equal(rooms.length,6);
   for(const room of rooms)for(const wind of room.updrafts){
     assert.ok(wind.top>0&&wind.bottom<=room.ground&&wind.x+wind.w<room.width);
     const player={x:wind.x+wind.w/2,y:wind.bottom-5,vy:-100,grounded:false};

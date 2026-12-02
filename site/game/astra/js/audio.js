@@ -11,6 +11,7 @@ const TRACKS = {
   boss_warden: '../../audio/bgm/bgm_battle_5_0.mp3',
   boss_colossus: '../../audio/bgm/bgm_battle_8_0.mp3',
   boss_eclipse: '../../audio/bgm/bgm_battle_12_0.mp3',
+  boss_lyre: '../../audio/bgm/bgm_battle_6_0.mp3',
   victory: '../../audio/bgm/bgm_battle_win_0.mp3',
 };
 
@@ -321,6 +322,16 @@ export class Sound {
     const p = clamp(Number(power) || 1, .15, 1.8);
     const j = this._jitter(.05);
     switch (name) {
+      case 'recitalReady':
+        this._chime([392,523.25],.42*p,.065,.48);break;
+      case 'recitalCast': {
+        const chord=[[293.66,440,587.33],[261.63,329.63,392],[349.23,523.25,698.46]][meta]||[293.66,440];
+        this._air(680,.23,.12*p,0,.7,.45,true);this._chime(chord,.8*p,.045,.7);break;
+      }
+      case 'recitalDownbeat':
+        this._tone(130.8,65.4,.45,.19*p,0,true,'sine',.015);this._air(580,.2,.12*p,0,.75,.45);break;
+      case 'recitalCadence':
+        this._chime([261.63,392,493.88,587.33,783.99],.75*p,.085,.85);break;
       case 'bell':
         this._chime([659.25,987.77],.42*p,.035,.4);
         this._air(750,.12,.07*p,0,.6,.4);break;

@@ -1,16 +1,19 @@
-import {CHARACTERS,BOONS,activeSynergies} from './data.js';
+import {CHARACTERS,BOONS,activeSynergies,canEquip} from './data.js';
+import {createRecital, enterAct, advanceRecital, perform, recordNote, LYRE} from './recital.js';
+import {stepLyre, severLyre} from './recital-boss.js';
 import {ENEMY_TYPES,BOSS_TYPES} from './enemy-data.js';
 import {updateEnemy,updateBoss,mitigateEnemyHit,applyEnemyImpact} from './enemy-ai.js';
 import {WORLD_ROOMS,START_ROOM,getRoom,createExploration,enterRoomState,doorStatus,unlockBoss,migrateExploration} from './world.js';
 import {surveyRoom} from './atlas.js';
-import {clamp,lerp,seeded,damageValue,landOnPlatforms,distance} from './math.js';
+import {migrateChambers} from './room-craft.js';
+import {RUN_KEY,CHECKPOINT_KEY,isJourney,savedTraveler} from './journey-backup.js';
+import {clamp,lerp,seeded,damageValue,landOnPlatforms,distance,saveFooting,resumePosition} from './math.js';
 import {primaryAttack,classSkill,classUltimate,resolveAttack,burstFlask,stepFields,guardEffect,stepGuard,gainShield,chargeRate} from './class-combat.js';
 import {relicValue, hazardPhase, applyUpdraft} from './encounters.js';
 import {resetClassState,stepClassState,onClassHit,onGuard} from './class-state.js';
 
 const MARK_COLORS={blade:'#ffbd79',star:'#83dcd6',flow:'#e8a8b8'};
 const SAVE_KEY='asterism.v1';
-const RUN_KEY='astra.run.v1', CHECKPOINT_KEY='astra.checkpoint.v1';
 export class Game {
   constructor(input,sound){
     this.input=input;this.sound=sound;this.mode='title';this.player=null;this.rooms=WORLD_ROOMS;this.roomIndex=0;this.currentRoom=getRoom(START_ROOM);this.enemies=[];this.threats=[];this.projectiles=[];this.effects=[];this.particles=[];this.floaters=[];this.pickups=[];this.boons=[];this.mods={};this.camera=0;this.cameraY=0;this.clock=0;this.shake=0;this.hitstop=0;this.flash=0;this.best={score:0,wins:0};this.settings={volume:.45,reducedMotion:false};this.exploration=createExploration();this.startGeneration=0;
@@ -23,10 +26,10 @@ export class Game {
   synergy(id){return activeSynergies(this.boons).some(s=>s.id===id);}
   orbitPose(){const wide=this.synergy('crimson-tide'),speed=wide?4.5:3;return {x:this.player.x+Math.cos(this.clock*speed)*(wide?112:80),y:this.player.y-60+Math.sin(this.clock*speed)*(wide?60:45)};}
   energyGain(base){return base*(1+(this.mods.energyGain||0)+(this.weapon?.profile?.energy||0));}
-  async start(characterId='kirara',hard=false,weapon=null){
+  async start(characterId='kirara',hard=false,weapon=null,part=null,{restoring=false}={}){
     const generation=++this.startGeneration;
     const c=typeof characterId==='object'?characterId:(this.catalog?.characters||CHARACTERS).find(x=>x.id===characterId)||CHARACTERS[0];
-    if(weapon&&(weapon.classId!==c.classId||(weapon.charaId>0&&![c.cardId,c.baseCardId,c.evolvedCardId].includes(Number(weapon.charaId)))))weapon=null;
+    if(!canEquip(c,weapon))weapon=null;
     this.sound.unlock();this.input.clear();
     if(this.stage&&c.resourceId){
       this.mode='loading';this.ui.loading?.('正在准备旅人和武器模型');
@@ -34,36 +37,56 @@ export class Game {
       if(generation!==this.startGeneration)return false;
       if(!ready)this.ui.toast('模型载入失败，使用角色图像继续','可返回图鉴重新选择，或检查浏览器图形加速');
     }
+    this.recital=part?createRecital(part):null;
     this.hard=hard;this.seed=Date.now()>>>0;this.random=seeded(this.seed);this.characterId=c.id;this.weapon=weapon;
     this.player={id:0,kind:'player',x:170,y:650,vx:0,vy:0,facing:1,hp:c.hp,maxHp:c.hp,character:c,energy:0,shield:0,combo:0,comboTimer:0,chain:0,chainTimer:0,attackCd:0,dashCd:0,skillCd:0,dashTime:0,invuln:0,charge:0,charging:false,jumps:0,grounded:true,coyote:.1,jumpBuffer:0,marks:{blade:0,star:0,flow:0},anim:'idle',animTime:0,attackTime:0,plunging:false,perfect:false};
-    this.boons=[];this.mods={};this.stats={kills:0,damage:0,maxCombo:0,time:0,score:0};this.hitCount=0;this.risk=false;this.exploration=createExploration();this.roomIndex=0;this.loadRoom(START_ROOM);this.saveRun(true);return true;
+    this.boons=[];this.mods={};this.stats={kills:0,damage:0,maxCombo:0,time:0,score:0};this.hitCount=0;this.risk=false;this.exploration=createExploration();this.roomIndex=0;
+    if(this.recital)enterAct(this);else if(!restoring){this.loadRoom(START_ROOM);this.saveRun(true);}
+    return true;
   }
-  restart(){return this.start(this.characterId||'kirara',this.hard,this.weapon);}
-  toTitle(){this.startGeneration++;if(this.player&&this.player.hp>0&&['playing','paused','map'].includes(this.mode))this.saveRun();this.mode='title';this.input.clear();this.sound.pause(true);this.ui.title();}
+  restart(){return this.start(this.characterId||'kirara',this.hard,this.weapon,this.recital?.part);}
+  toTitle(page){this.startGeneration++;if(this.player&&this.player.hp>0&&['playing','paused','map'].includes(this.mode))this.saveRun();this.recital=null;this.mode='title';this.input.clear();this.sound.pause(true);this.ui.title(page);}
   pause(){if(this.mode!=='playing')return;this.saveRun();this.mode='paused';this.input.clear();this.sound.pause(true);this.ui.pause();}
-  resume(){if(!['paused','map'].includes(this.mode))return;this.mode='playing';this.input.clear();this.sound.pause(false);this.ui.hideOverlay();}
-  toggleMap(){if(this.mode==='map'){this.resume();return;}if(this.mode!=='playing')return;this.mode='map';this.input.clear();this.sound.pause(true);this.ui.map();}
+  resume(){if(!['paused','map'].includes(this.mode))return;this.mode='playing';this.player.bufferedPrimary=null;this.input.clear();this.sound.pause(false);this.ui.hideOverlay();}
+  toggleMap(){if(this.recital)return;if(this.mode==='map'){this.resume();return;}if(this.mode!=='playing')return;this.mode='map';this.input.clear();this.sound.pause(true);this.ui.map();}
   rememberRoom(){
     const state=this.exploration.rooms[this.currentRoom.id];if(!state||!this.player)return;
     state.relics=(this.relics||[]).map(r=>r.collected);
     state.spawnCount=this.currentRoom.spawns.length;
     state.enemies=this.enemies.filter(e=>e.hp>0&&e.spawnKey).map(e=>({spawnKey:e.spawnKey,kind:e.kind,boss:e.boss,x:e.x,y:e.y,baseY:e.baseY,hp:e.hp,maxHp:e.maxHp}));
   }
-  loadRoom(id=this.rooms[this.roomIndex]?.id||START_ROOM,arrival=null){
-    const template=getRoom(id);if(!template)return false;
+  loadRoom(id=this.rooms[this.roomIndex]?.id||START_ROOM,arrival=null,arena=null,walk=null){
+    const template=arena||getRoom(id);if(!template)return false;
     // Moving platforms and encounter state belong to this visit, never to shared map data.
-    this.currentRoom={...template,platforms:template.platforms.map(p=>({...p,baseX:p.x,baseY:p.y}))};
-    this.roomIndex=this.rooms.findIndex(r=>r.id===id);const state=enterRoomState(this.exploration,id);this.roomState=state;
-    this.mode='playing';this.enemies=[];this.projectiles=[];this.threats=[];this.effects=[];this.particles=[];this.floaters=[];this.pickups=[];this.pendingAttacks=[];this.combatFields=[];
-    this.relics=this.currentRoom.platforms.filter(p=>!p.moving).map((p,i)=>({x:p.x+p.w/2,y:p.y-48,collected:!!state.relics?.[i],phase:i*2}));
+    this.currentRoom={...template,sceneryTemplate:template,platforms:template.platforms.map(p=>({...p,baseX:p.x,baseY:p.y}))};
+    this.roomIndex=this.rooms.findIndex(r=>r.id===id);const state=arena?{cleared:false,relics:[],defeated:[]}:enterRoomState(this.exploration,id);this.roomState=state;
+    const shots=walk?this.projectiles.filter(shot=>shot.friendly):[];
+    const attacks=walk?this.pendingAttacks:[];
+    if(walk){
+      for(const attack of [...shots,...attacks]){
+        attack.x-=walk.dx;attack.y-=walk.dy;
+        if(Number.isFinite(attack.originX))attack.originX-=walk.dx;
+      }
+    }
+    this.mode='playing';this.enemies=[];this.projectiles=shots;this.threats=[];this.effects=[];this.particles=[];this.floaters=[];this.pickups=[];this.pendingAttacks=attacks;this.combatFields=[];
+    this.relics=this.currentRoom.platforms.filter(p=>!p.moving&&!p.walkway).map((p,i)=>({x:p.x+p.w/2,y:p.y-48,collected:!!state.relics?.[i],phase:i*2}));
     this.relicReward=relicValue(this.currentRoom);this.nextEnemyCommitAt=this.clock;
     this.roomClear=state.cleared;this.clearTimer=0;this.roomTime=0;this.hitstop=0;this.shake=0;this.flash=0;this.interaction=null;this.risk=!!template.risk;
     const entry=arrival==='lamp'?template.rest:template.doors.find(d=>d.id===arrival);const x=entry?.x??170,y=entry?.y??template.ground;
-    Object.assign(this.player,{x,y,vx:0,vy:0,jumps:0,grounded:true,invuln:1.4,dashTime:0,dashFollow:0,counterTime:0,windTime:0,guardCounter:0,guardAge:0,guardReady:true,plunging:false,charging:false,charge:0,attackCd:0,attackTime:0,skillCd:0,dashCd:0,anim:'idle',animTime:0,shield:Math.max(this.player.shield,this.mods.shield||0),marks:{blade:0,star:0,flow:0}});
-    this.cinematic=null;this.impactZoom=0;this.player.dropTime=0;this.player.attackClip='attack';this.player.attackFacing=this.player.facing;
-    resetClassState(this);
-    this.camera=clamp(x-500,0,template.width-1440);this.cameraY=clamp(y-560,0,template.height-810);
-    this.input.clear();this.ui.hideOverlay();this.sound.pause(false);this.sound.music(template.boss&&!state.cleared?'boss_'+template.boss:template.biome);this.ui.toast(template.name,template.subtitle||'按 M 查看互联地图');
+    if(walk){
+      this.player.x-=walk.dx;this.player.y-=walk.dy;
+      this.camera-=walk.dx;this.cameraY-=walk.dy;
+      if(this.player.dropTime>0)this.player.dropY-=walk.dy;
+      // Planted stars belong to their floor; carried charges belong to the player.
+      if(this.player.job)this.player.job.stars=[];
+    }else{
+      Object.assign(this.player,{x,y,vx:0,vy:0,jumps:0,grounded:true,invuln:1.4,dashTime:0,dashFollow:0,counterTime:0,windTime:0,guardCounter:0,guardAge:0,guardReady:true,plunging:false,charging:false,charge:0,attackCd:0,attackTime:0,skillCd:0,dashCd:0,anim:'idle',animTime:0,shield:Math.max(this.player.shield,this.mods.shield||0),marks:{blade:0,star:0,flow:0}});
+      this.cinematic=null;this.impactZoom=0;this.player.dropTime=0;this.player.bufferedPrimary=null;this.player.attackClip='attack';this.player.attackFacing=this.player.facing;
+      resetClassState(this);
+      this.camera=clamp(x-500,0,template.width-1440);this.cameraY=clamp(y-560,0,template.height-810);
+      this.input.clear();this.ui.hideOverlay();this.sound.pause(false);
+    }
+    this.sound.music(template.boss&&!state.cleared?'boss_'+template.boss:template.biome);
     const addSpawn=(s,i)=>{
       const e=this.spawnEnemy(s.kind,s.x,s.y);e.spawnKey=String(i);
       if(template.seal?.guardians.includes(e.spawnKey)){e.hp*=1.35;e.maxHp=e.hp;e.damage=Math.round(e.damage*1.1);}
@@ -87,7 +110,7 @@ export class Game {
     if(def.flying){e.y-=135;e.baseY=e.y;}this.enemies.push(e);this.effect('spawn',e.x,e.y-35,65,e.color,.7);return e;
   }
   spawnBoss(kind){
-    const def=BOSS_TYPES[kind]||BOSS_TYPES.warden,hp=def.hp*(this.hard?1.3:1);
+    const def=kind==='lyre'?LYRE:BOSS_TYPES[kind]||BOSS_TYPES.warden,hp=def.hp*(this.hard?1.3:1);
     const e={...def,id:++this.uid,kind,boss:true,x:Math.min(this.currentRoom.width-360,1190),y:this.currentRoom.ground,vx:0,vy:0,hp,maxHp:hp,facing:-1,phase:1,stagger:0,broken:0,cd:2,state:'idle',timer:0,pattern:0,flash:0,stun:0,slow:0,burn:0,burnTick:0,anim:'idle',animTime:0,grounded:true};this.enemies.push(e);return e;
   }
   effect(type,x,y,r=100,color='#ffe7b0',life=.4,extra={}){this.effects.push({type,x,y,r,color,life,maxLife:life,...extra});}
@@ -119,7 +142,18 @@ export class Game {
     amount=mitigateEnemyHit(this,e,amount,armorMethod,direction);if(amount<=0)return false;
     if(counter)p.counterTime=0;
     if(armorMethod==='plunge'&&method==='flow'&&!fixed){amount=Math.round(amount*1.35);this.effect('ring',e.x,e.y-55,65,'#bcd9ff',.25);}
-    e.hp-=amount;e.flash=.12;if(!e.boss){applyEnemyImpact(this,e,amount,method,direction,secondary||attack.periodic,counter);}else if(!e.broken){e.stagger+=amount*.55*((e.staggerWardUntil||0)>this.clock?.22:1)*(1+(this.mods.staggerGain||0)+(p.character.classId===3?.2:0))*(attack.stagger||1)*(counter?2:1)*(trait==='earth'&&elemental?1.25:1);if(e.stagger>=e.maxStagger){e.broken=2.4;e.staggerWardUntil=this.clock+5.6;e.stagger=0;e.state='idle';e.cd=3.4;for(const t of this.threats)if(t.sourceId===e.id&&t.delay>0)t.life=0;if(this.mods.staggerGain&&method!=='ultimate')p.energy=Math.min(100,p.energy+15);this.text('星核破绽',e.x,e.y-240,'#ffe0a5',true);this.effect('break',e.x,e.y-100,180,'#ffe0a5',.6);this.sound.play('break');this.impact(3);}}
+    e.hp-=amount;e.flash=.12;
+    if(this.recital){
+      if(attack.recitalStrike&&e.kind==='lyre')severLyre(this,e);
+      if(!fixed&&method!=='burn'&&(!secondary||method==='resonance')&&!attack.recitalStrike)recordNote(this,method);
+    }
+    if(!e.boss){applyEnemyImpact(this,e,amount,method,direction,secondary||attack.periodic,counter);}else if(!e.broken){e.stagger+=amount*.55*((e.staggerWardUntil||0)>this.clock?.22:1)*(1+(this.mods.staggerGain||0)+(p.character.classId===3?.2:0))*(attack.stagger||1)*(counter?2:1)*(trait==='earth'&&elemental?1.25:1);if(e.stagger>=e.maxStagger){e.broken=2.4;e.staggerWardUntil=this.clock+5.6;e.stagger=0;e.state='idle';e.cd=3.4;for(const t of this.threats)if(t.sourceId===e.id&&t.delay>0)t.life=0;if(this.mods.staggerGain&&method!=='ultimate')p.energy=Math.min(100,p.energy+15);this.text('星核破绽',e.x,e.y-240,'#ffe0a5',true);this.effect('break',e.x,e.y-100,180,'#ffe0a5',.6);this.sound.play('break');this.impact(3);}}
+    if(attack.recitalStrike&&!attack.accented){
+      attack.accented=true;
+      this.impact(secondary?1.15:2.1);
+      this.sound.play('recitalDownbeat',secondary ? .45 : .76);
+      this.effect('tuning',e.x,e.y-(e.boss?85:42),secondary?36:55,attack.color,.24);
+    }
     if(!secondary&&!fixed)onClassHit(this,e,attack);
     this.stats.damage+=amount;this.stats.score+=Math.round(amount*.5);this.text(String(amount)+(crit?'!':''),e.x+(this.random()-.5)*30,e.y-(e.boss?160:75),crit?'#ffe69e':'#fff8e6',crit);
     this.effect('hit',e.x,e.y-(e.boss?125:65),crit?68:40,MARK_COLORS[method]||'#e7f5c6',crit?.28:.18,{dir:direction,crit});this.burst(e.x,e.y-45,MARK_COLORS[method]||'#e7f5c6',crit?10:4,160);this.sound.play(crit?'crit':'hit',crit?1.1:.7,p.chain);this.impact(crit?1.5:.7);
@@ -140,7 +174,7 @@ export class Game {
     if(e.hp<=0&&!e.dead){e.dead=true;this.stats.kills++;this.stats.score+=e.score||100;this.burst(e.x,e.y-40,e.color,e.boss?60:22,e.boss?420:200);this.effect('death',e.x,e.y-45,e.boss?240:70,e.color,.6);this.sound.play('death');if(e.boss){this.impact(4);this.flash=.3;}p.hp=Math.min(p.maxHp,p.hp+(this.mods.healOnKill||0));for(let i=0;i<(e.boss?12:3);i++)this.pickups.push({x:e.x+(this.random()-.5)*65,y:e.y-35-this.random()*35,vx:(this.random()-.5)*180,vy:-180-this.random()*120,life:12});}
     if(e.dead&&e.spawnKey&&!this.roomState.defeated.includes(e.spawnKey))this.roomState.defeated.push(e.spawnKey);
     if(e.dead)for(const t of this.threats)if(t.sourceId===e.id&&t.delay>0)t.life=0;
-    if(e.dead&&e.boss){for(const n of this.enemies)if(n.supportBossId===e.id){n.hp=0;n.flash=.2;}const unlock=unlockBoss(this.exploration,e.kind);if(unlock.newlyUnlocked)this.ui.toast(unlock.title,unlock.description);}
+    if(e.dead&&e.boss){for(const n of this.enemies)if(n.supportBossId===e.id){n.hp=0;n.flash=.2;}if(!this.recital){const unlock=unlockBoss(this.exploration,e.kind);if(unlock.newlyUnlocked)this.ui.toast(unlock.title,unlock.description);}}
     return true;
   }
   areaHit(x,y,r,damage,method,dir=1,secondary=false){let hit=false;for(const e of [...this.enemies])if(e.hp>0&&Math.hypot(e.x-x,e.y-(e.boss?85:35)-y)<r+e.radius){hit=this.damageEnemy(e,damage,method,dir,secondary)||hit;}return hit;}
@@ -158,6 +192,7 @@ export class Game {
       onGuard(this,precise);
       if(precise){p.guardReady=false;p.guardCounter=3;this.text('精准格挡 · J 反击 / K 冲锋',p.x,p.y-130,'#8ac8c6',true);}
     }
+    p.bufferedPrimary=null;
     const block=Math.min(p.shield,amount);p.shield-=block;p.hp-=amount-block;p.invuln=.8;p.flash=.16;p.vx=(p.x<x?-1:1)*(guarding?60:260);p.vy=guarding?0:-170;p.combo=0;p.comboTimer=0;if(!guarding){p.charging=false;p.charge=0;}this.shake=guarding?3:9;this.flash=.14;this.sound.play('hurt');this.text('-'+Math.round(amount-block),p.x,p.y-105,'#ffb0a3',true);if(p.hp<=0){p.hp=0;this.finish(false);}
   }
   ultimate(){const p=this.player;if(p.energy<100)return;p.energy=this.mods.ultPower?20:0;p.charging=false;p.charge=0;p.guardAge=0;p.invuln=1.7;p.anim='skill';p.animTime=0;p.attackFacing=p.facing;p.attackTime=1.1;p.attackCd=1.1;p.skillCd=Math.max(p.skillCd,1.1);this.flash=.18;this.impact(3);this.cinematic={life:1.1,maxLife:1.1};this.sound.play('ultimate');this.sound.playCharacterVoice?.(p.character.resourceId);classUltimate(this);this.projectiles=this.projectiles.filter(s=>s.friendly);if(this.synergy('finale-aria')){p.dashCd=0;p.skillCd=0;const targets=this.enemies.filter(e=>e.hp>0).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x)).slice(0,3);for(let i=0;i<3;i++){const target=targets[i%Math.max(1,targets.length)],x=target?.x??p.x+p.facing*(180+i*160),y=target?.y??p.y;this.effect('pillar',x,y,65,'#ead0ff',.7);this.areaHit(x,y-80,105,35*p.character.damage,'ultimate',p.facing,true);}}}
@@ -176,12 +211,20 @@ export class Game {
     this.projectileStep(dt);if(this.mode!=='playing'){this.input.end();return;}this.fxStep(dt);
     this.enemies=this.enemies.filter(e=>e.hp>0||e.flash>0);
     this.terrainStep(dt);if(this.mode!=='playing'){this.input.end();return;}
-    if(!this.enemies.some(e=>e.hp>0)&&!this.roomClear)this.clearRoom();
+    if(this.recital){advanceRecital(this,dt);if(this.mode!=='playing'){this.input.end();return;}}
+    else if(!this.enemies.some(e=>e.hp>0)&&!this.roomClear)this.clearRoom();
     if(this.roomClear){this.clearTimer+=dt;if(this.currentRoom.boss==='eclipse'&&this.clearTimer>2.5){this.finish(true);this.input.end();return;}}
-    this.findInteraction();if(this.input.tap('interact'))this.interact();
+    if(!this.crossRoad()){
+      this.findInteraction();if(this.input.tap('interact'))this.interact();
+    }
     const boss=this.enemies.find(e=>e.boss&&e.hp>0);
     const focus=boss?clamp((p.x+boss.x)*.5-720,p.x-1160,p.x-220):p.x-500;
-    this.camera=lerp(this.camera,clamp(focus,0,this.currentRoom.width-1440),1-Math.exp(-dt*6));this.cameraY=lerp(this.cameraY,clamp(p.y-550,0,this.currentRoom.height-810),1-Math.exp(-dt*5));
+    let left=0,right=this.currentRoom.width-1440;
+    for(const d of this.currentRoom.doors){
+      if(!this.canWalk(d))continue;
+      if(d.walk.side<0)left=d.walk.edge-720;else right=d.walk.edge-500;
+    }
+    this.camera=lerp(this.camera,clamp(focus,left,right),1-Math.exp(-dt*6));this.cameraY=lerp(this.cameraY,clamp(p.y-550,0,this.currentRoom.height-810),1-Math.exp(-dt*5));
     this.surveyTimer=(this.surveyTimer||0)-dt;if(this.surveyTimer<=0){surveyRoom(this.roomState,this.currentRoom,this.camera,this.cameraY);this.surveyTimer=.25;}this.input.end();
   }
   playerStep(dt){
@@ -193,7 +236,12 @@ export class Game {
     if(((i.has('down')&&jumpPressed)||i.tap('drop'))&&p.grounded&&p.y<this.currentRoom.ground-4){
       p.dropY=p.y;p.dropTime=.24;p.y+=8;p.vy=90;p.grounded=false;p.coyote=0;p.jumpBuffer=0;p.jumps=1;
     }
+    // Keep a short, directional tap made just before recovery ends. Held input still repeats.
+    const primaryKind=()=>i.has('down')&&!p.grounded?'plunge':i.has('up')?'launcher':'normal';
+    if(i.tap('attack'))p.bufferedPrimary={kind:primaryKind(),left:.12};
+    else if(p.bufferedPrimary&&(p.bufferedPrimary.left-=dt)<=0)p.bufferedPrimary=null;
     const move=Number(i.has('right'))-Number(i.has('left'));if(move&&p.attackTime<=0)p.facing=move;
+    if(this.recital&&i.tap('perform'))perform(this);
     if(i.tap('dash'))this.dash();if(i.tap('ultimate'))this.ultimate();
     if(p.dashTime>0){p.dashTime-=dt;p.vx=p.facing*1040;p.vy=0;this.effect('afterimage',p.x,p.y,0,'#f5b6ce',.18,{facing:p.facing,key:p.character.id});for(const e of this.enemies)if(e.hp>0&&!p.dashHits.has(e.id)&&distance(p,e)<e.radius+65){p.dashHits.add(e.id);this.damageEnemy(e,(14+(this.mods.dashDamage||0))*p.character.damage,'flow',p.facing);this.addMark('flow');}}
     else{
@@ -204,8 +252,11 @@ export class Game {
         p.charging=true;p.guardAge+=dt;const previous=p.charge;p.charge=Math.min(1,p.charge+dt*chargeRate(this));
         if(previous<1&&p.charge>=1){this.sound.play('chargeReady');if(p.character.classId!==3)this.effect('cast',p.x+p.facing*40,p.y-62,50,'#ddffef',.35);}
       }
-      if(i.has('attack')&&p.character.classId===3&&p.guardCounter>0)this.slash();
-      else if(i.has('attack')&&!p.charging&&!(i.has('spell')&&p.skillCd<=0))this.slash(i.has('down')&&!p.grounded?'plunge':i.has('up')?'launcher':'normal');
+      if(p.attackCd<=0&&(p.bufferedPrimary||i.has('attack'))&&p.character.classId===3&&p.guardCounter>0){p.bufferedPrimary=null;this.slash();}
+      else if(p.attackCd<=0&&(p.bufferedPrimary||i.has('attack'))&&!p.charging&&!(i.has('spell')&&p.skillCd<=0)){
+        const kind=p.bufferedPrimary?.kind??primaryKind();p.bufferedPrimary=null;
+        this.slash(kind==='plunge'&&p.grounded?'normal':kind);
+      }
       if((i.up('spell')||(!i.has('spell')&&p.charging))&&p.charging)this.castSpell();
     }
     const oldY=p.y;p.x=clamp(p.x+p.vx*dt,32,this.currentRoom.width-40);p.y+=p.vy*dt;const wasGround=p.grounded;
@@ -219,7 +270,7 @@ export class Game {
     if(e.burn>0){e.burn-=dt;e.burnTick+=dt;if(e.burnTick>=1){e.burnTick=0;this.damageEnemy(e,e.burnDamage,'burn',0,true);}}
     if(e.hp<=0)return;
     const rootX=e.x;
-    if(e.boss)updateBoss(this,e,dt);else updateEnemy(this,e,dt);
+    if(e.kind==='lyre')stepLyre(this,e,dt);else if(e.boss)updateBoss(this,e,dt);else updateEnemy(this,e,dt);
     if(e.root>0&&!e.boss){e.root=Math.max(0,e.root-dt);e.x=rootX;e.vx=0;}
   }
   enemyShot(e,a,speed=300){this.projectiles.push({x:e.x,y:e.y-50,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,r:12,life:5,damage:e.damage,color:e.color,friendly:false,sourceId:e.id});}
@@ -301,6 +352,17 @@ export class Game {
   }
   altar(){return {x:this.currentRoom.width*.5,y:this.currentRoom.ground};}
   sealGuardians(){return this.enemies.filter(e=>e.hp>0&&this.currentRoom.seal?.guardians.includes(e.spawnKey));}
+  canWalk(door){
+    const rise=door.y-this.player.y;
+    return door.walk && rise>=-4 && rise<270 && (!this.currentRoom.boss||this.roomClear) && doorStatus(door,this.exploration).open;
+  }
+  crossRoad(){
+    const dir=Number(this.input.has('right'))-Number(this.input.has('left'));
+    if(!dir||this.player.vx*dir<=0)return false;
+    const door=this.currentRoom.doors.find(d=>d.walk?.side===dir && (this.player.x-d.walk.edge)*dir>=0 && this.canWalk(d));
+    if(!door)return false;
+    this.rememberRoom();this.loadRoom(door.to,door.arrival,null,door.walk);this.saveRun();return true;
+  }
   travelStatus(id){
     const target=getRoom(id),lamp=this.currentRoom.rest;
     if(!['map','playing'].includes(this.mode))return '当前无法传送';
@@ -315,13 +377,14 @@ export class Game {
     this.rememberRoom();this.loadRoom(id,'lamp');this.saveRun();this.effect('nova',this.player.x,this.player.y-45,140,'#b6eadb',.8);return true;
   }
   findInteraction(){
+    if(this.recital){this.interaction=null;return null;}
     const r=this.currentRoom,p=this.player,state=this.roomState,options=[];
     const add=(type,target,label,detail='')=>{const d=Math.hypot(p.x-target.x,p.y-target.y);if(d<110)options.push({type,target,label,detail,d});};
     for(const d of r.doors){
       const status=doorStatus(d,this.exploration);
-      add('door',d,status.open?'前往 '+getRoom(d.to).name:'星门封印',r.boss&&!this.roomClear?'首领战期间无法离开':status.reason||'按 E 进入 · 可以沿原路返回');
+      add('door',d,status.open?'前往 '+getRoom(d.to).name:'封印 · '+getRoom(d.to).name,r.boss&&!this.roomClear?'先击败首领':status.reason);
     }
-    if(r.rest)add('rest',r.rest,r.rest.name||'归航之灯','E 回复并记录检查点 · M 选择已点亮的灯传送');
+    if(r.rest)add('rest',r.rest,'在灯旁休息','回复生命并记录位置');
     if(r.seal&&!this.exploration.flags[r.seal.flag])add('seal',r.seal,'唤醒 '+r.seal.name,this.sealGuardians().length?`还剩 ${this.sealGuardians().length} 名纹章守卫`:'解开主路封印 · 点亮归途');
     if(r.switch&&!this.exploration.flags[r.switch.flag])add('switch',r.switch,'启动 '+r.switch.name,'打开永久捷径');
     if(r.treasure&&!state.treasureClaimed)add('treasure',r.treasure,r.treasure.name,this.roomClear?'领取隐藏祝福':'净化此处的敌人后开启');
@@ -375,37 +438,51 @@ export class Game {
     while(choices.length<3&&pool.length)choices.push(pool.splice(Math.floor(this.random()*pool.length),1)[0]);
     this.rewardChoices=choices;this.ui.reward(choices);
   }
-  chooseBoon(id){
-    if(this.mode!=='reward')return;const b=this.rewardChoices.find(b=>b.id===id);if(!b)return;
+  grantBoon(b){
     this.boons.push(b);this.mods[b.stat]=(this.mods[b.stat]||0)+b.value;
     if(b.stat==='maxHp'){this.player.maxHp+=b.value;this.player.hp=Math.min(this.player.maxHp,this.player.hp+b.value);}
     if(b.stat==='shield')this.player.shield+=b.value;
     if(b.stat==='shieldPulse')gainShield(this.player,10);
+  }
+  chooseBoon(id){
+    if(this.mode!=='reward')return;const b=this.rewardChoices.find(b=>b.id===id);if(!b)return;
+    this.grantBoon(b);
     this.sound.play('reward');this.rewardLeft--;if(this.rewardLeft>0){this.rollReward();return;}
     if(this.rewardSource==='treasure'){this.roomState.treasureClaimed=true;this.stats.score+=this.currentRoom.treasure?.score||400;}
     else this.roomState.rewardClaimed=true;
     this.mode='playing';this.input.clear();this.ui.hideOverlay();this.effect('resonance',this.player.x,this.player.y-50,145,b.color,.65);const linked=activeSynergies(this.boons).find(s=>s.pair.includes(b.id));this.ui.toast(linked?'双星连携 · '+linked.name:'获得祝福 · '+b.name,linked?linked.desc:b.desc);this.saveRun();
   }
-  hasRun(){try{return !!(localStorage.getItem(RUN_KEY)||localStorage.getItem(CHECKPOINT_KEY));}catch{return false;}}
+  savedJourney(checkpoint=false){
+    for(const key of checkpoint?[CHECKPOINT_KEY]:[RUN_KEY,CHECKPOINT_KEY]){
+      try{
+        const saved=JSON.parse(localStorage.getItem(key));
+        if(isJourney(saved))return saved;
+      }catch{ /* A damaged autosave can still have a readable lamp record. */ }
+    }
+    return null;
+  }
+  hasRun(){
+    try{return [RUN_KEY,CHECKPOINT_KEY].some(key=>localStorage.getItem(key)!==null);}
+    catch{return false;}
+  }
   saveRun(checkpoint=false){
+    if(this.recital)return;
     if(!this.player||this.player.hp<=0)return;
     this.rememberRoom();
     const p=this.player;
-    const data={version:1,characterId:this.characterId,weaponId:this.weapon?.id||null,hard:this.hard,seed:this.seed,
+    const data={version:1,savedAt:Date.now(),characterId:this.characterId,weaponId:this.weapon?.id||null,hard:this.hard,seed:this.seed,
       roomId:this.currentRoom.id,exploration:this.exploration,boons:this.boons.map(b=>b.id),stats:this.stats,
-      player:{hp:p.hp,energy:p.energy,shield:p.shield,x:p.x,y:p.y}};
+      player:{hp:p.hp,energy:p.energy,shield:p.shield,x:p.x,y:p.y,footing:saveFooting(this.currentRoom,p)}};
     try{const value=JSON.stringify(data);localStorage.setItem(RUN_KEY,value);if(checkpoint)localStorage.setItem(CHECKPOINT_KEY,value);}catch{}
   }
   async continueRun(checkpoint=false){
-    let saved;
-    try{saved=JSON.parse(localStorage.getItem(checkpoint?CHECKPOINT_KEY:RUN_KEY)||localStorage.getItem(CHECKPOINT_KEY)||'null');}catch{}
-    if(!saved||saved.version!==1||!getRoom(saved.roomId)||!saved.exploration?.rooms||!saved.player||!Array.isArray(saved.boons)){
+    const saved=this.savedJourney(checkpoint);
+    if(!saved){
       this.ui.toast('存档无法读取','可以重新启程');return false;
     }
-    const c=(this.catalog?.characters||CHARACTERS).find(c=>c.id===saved.characterId);
+    const c=savedTraveler(this.catalog,saved.characterId);
     if(!c){this.ui.toast('存档中的角色暂不可用','请等待角色目录加载完成');return false;}
     const weapon=this.catalog?.weapons.find(w=>w.id===saved.weaponId)||null;
-    let previousCheckpoint=null;try{previousCheckpoint=localStorage.getItem(CHECKPOINT_KEY);}catch{}
     for(const [id,state] of Object.entries(saved.exploration.rooms)){
       if(!getRoom(id)){delete saved.exploration.rooms[id];continue;}
       if(!state||typeof state!=='object'){delete saved.exploration.rooms[id];continue;}
@@ -413,7 +490,8 @@ export class Game {
       state.relics=Array.isArray(state.relics)?state.relics.map(Boolean):[];
       if(state.enemies!==undefined){state.enemies=Array.isArray(state.enemies)?state.enemies.filter(e=>e&&typeof e.spawnKey==='string'&&(ENEMY_TYPES[e.kind]||BOSS_TYPES[e.kind])&&[e.x,e.y,e.hp,e.maxHp].every(Number.isFinite)&&e.hp>0):undefined;}
     }
-    if(!await this.start(c,!!saved.hard,weapon))return false;
+    migrateChambers(saved);
+    if(!await this.start(c,!!saved.hard,weapon,null,{restoring:true}))return false;
     // start prepares the chosen model. Restore only data, never serialized actor objects.
     this.exploration=migrateExploration(saved.exploration);this.exploration.visited=(this.exploration.visited||[]).filter(id=>getRoom(id));
     this.exploration.flags||={};this.boons=[];this.mods={};
@@ -423,15 +501,20 @@ export class Game {
     this.player.energy=clamp(Number(saved.player.energy)||0,0,100);this.player.shield=clamp(Number(saved.player.shield)||0,0,100);
     this.stats={...this.stats,...saved.stats};this.seed=saved.seed>>>0;this.random=seeded(this.seed);
     this.loadRoom(saved.roomId);
-    this.player.x=clamp(Number(saved.player.x)||170,40,this.currentRoom.width-40);
-    this.player.y=clamp(Number(saved.player.y)||this.currentRoom.ground,70,this.currentRoom.ground);
+    Object.assign(this.player,resumePosition(this.currentRoom,saved.player));
     this.camera=clamp(this.player.x-500,0,this.currentRoom.width-1440);this.cameraY=clamp(this.player.y-550,0,this.currentRoom.height-810);
-    try{if(previousCheckpoint)localStorage.setItem(CHECKPOINT_KEY,previousCheckpoint);}catch{}
     this.saveRun();return true;
   }
   resumeCheckpoint(){return this.continueRun(true);}
   finish(victory){
     if(this.mode==='over')return;this.mode='over';this.input.clear();
+    if(this.recital){
+      if(victory)this.stats.score+=1500+Math.ceil(this.player.hp)*5;
+      this.stats.score=Math.round(this.stats.score*(this.hard?1.35:1));
+      this.best.recital=Math.max(this.best.recital||0,this.stats.score);this.save();
+      this.sound.play(victory?'recitalCadence':'death');if(victory)this.sound.music('victory');
+      this.ui.recitalEnd(victory);return;
+    }
     if(victory){this.stats.score+=Math.max(0,Math.round(3000-this.stats.time*2))+this.player.hp*10;this.best.wins++;try{localStorage.removeItem(RUN_KEY);localStorage.removeItem(CHECKPOINT_KEY);}catch{}}
     else{try{const cp=localStorage.getItem(CHECKPOINT_KEY);if(cp)localStorage.setItem(RUN_KEY,cp);}catch{}}
     this.stats.score=Math.round(this.stats.score*(this.hard?1.35:1));this.best.score=Math.max(this.best.score,this.stats.score);

@@ -38,6 +38,10 @@ def main():
                   const start=performance.now();for(let n=0;n<24;n++){g.roomTime+=.016;r.render();}
                   return {ready:g.stage.status.playerReady,tiles:entry.tiles.size,reused:[...tiles].every(([k,v])=>entry.tiles.get(k)===v),sameBackdrop:entry.backdrop===backdrop,meanRenderSubmissionMs:(performance.now()-start)/24};""")
                 check(room+'原作模型显示，连续动态绘制复用地形与背景',detail['ready'] and detail['reused'] and detail['sameBackdrop'] and detail['tiles']<=8,detail)
+                if room=='clock-hall':
+                    reused=run("""const lift=g.currentRoom.platforms.find(p=>p.guide==='lift');g.camera=lift.x-400;g.cameraY=lift.y-450;
+                      r.render();const first=r.scene.movingDecks.get(lift);g.roomTime+=.5;g.movePlatforms(.5);r.render();return !!first&&first===r.scene.movingDecks.get(lift);""")
+                    check('升降台运动时复用同一张踏板纹理',reused)
             dynamic=run("""const {drawCastleMotion}=await import('./js/castle-art.js');const canvas=document.createElement('canvas');canvas.width=1440;canvas.height=810;const c=canvas.getContext('2d'),rows=[];
               for(const id of ['rose','script','clock','tide','moon','crown']){const room=g.rooms.find(r=>r.id===id+'-hall'),view={x:1100,y:room.ground-1600};
                 const draw=(t,reduced)=>{c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,1440,810);c.translate(-view.x,-view.y);return drawCastleMotion(c,room,view,t,reduced,r.scene.nativeArt);};

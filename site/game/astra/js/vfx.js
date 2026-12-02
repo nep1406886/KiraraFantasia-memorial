@@ -120,7 +120,8 @@ export function drawThreat(renderer,t){
   if(!active&&t.label&&t.x>g.camera+65&&t.x<g.camera+1375&&top>g.cameraY+80&&top<g.cameraY+790&&!renderer.threatLabels?.has(labelKey)){
     renderer.threatLabels?.add(labelKey);let y=top-18;
     if(g.player&&Math.abs(t.x-g.player.x)<110&&y>g.player.y-178&&y<g.player.y-15)y=g.player.y-178;
-    renderer.round(t.x-65,y-15,130,24,12,'#fff9eeed',color+'cc');renderer.text(t.label,t.x,y+1,12,'#835f76');
+    c.font='600 14px "Microsoft YaHei",sans-serif';c.textAlign='center';c.lineJoin='round';c.lineWidth=3;
+    c.strokeStyle='#362e2b';c.strokeText(t.label,t.x,y);c.fillStyle='#fff1d7';c.fillText(t.label,t.x,y);
   }
   c.restore();
 }

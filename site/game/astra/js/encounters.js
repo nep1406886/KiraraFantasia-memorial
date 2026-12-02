@@ -16,7 +16,7 @@ export function encounterProfile(room={}){
 // More platforms create more routes, not proportionally more free healing.
 // Relic indices stay stable; their per-pickup value shares a fixed room budget.
 export function relicValue(room){
-  const count=Math.max(1,room.platforms.filter(p=>!p.moving).length);
+  const count=Math.max(1,room.platforms.filter(p=>!p.moving&&!p.walkway).length);
   return {heal:Math.min(4,count<=18?Math.floor(18/count):Math.floor(180/count)/10),energy:Math.min(8,count<=40?Math.floor(40/count):Math.floor(400/count)/10),score:room.district?30:80};
 }
 

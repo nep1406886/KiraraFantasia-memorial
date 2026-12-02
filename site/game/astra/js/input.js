@@ -7,7 +7,7 @@ const keys = {
   KeyJ: 'attack',
   KeyK: 'spell',
   KeyL: 'dash', ShiftLeft: 'dash', ShiftRight: 'dash',
-  KeyQ: 'ultimate',
+  KeyQ: 'ultimate', KeyR: 'perform',
   Escape: 'pause',
   KeyE: 'interact', Enter: 'interact',
   KeyM: 'map',
@@ -23,6 +23,7 @@ export class Input {
     window.addEventListener('keydown', e => {
       const a = keys[e.code];
       if (!a || e.target.matches('input,select,textarea')) return;
+      if(e.target.closest('button[data-action]')&&['Enter','Space'].includes(e.code))return;
       if(e.target.closest('.castle-map-panel')&&!['KeyM','Escape'].includes(e.code))return;
       e.preventDefault();
       if (!e.repeat) this.set(e.code, a, true);
@@ -30,6 +31,7 @@ export class Input {
     window.addEventListener('keyup', e => {
       const a = keys[e.code];
       if(e.target.closest('.castle-map-panel')&&!['KeyM','Escape'].includes(e.code))return;
+      if(e.target.closest('button[data-action]')&&['Enter','Space'].includes(e.code))return;
       if (a) { e.preventDefault(); this.set(e.code, a, false); }
     });
     window.addEventListener('blur', () => this.clear());

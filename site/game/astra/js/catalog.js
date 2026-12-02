@@ -1,5 +1,6 @@
 import { assetUrl, loadManifest } from '../../../core/loader.js';
 import { CLASS_KITS } from './class-combat.js';
+import { canEquip } from './data.js';
 
 export const CLASS_NAMES = ['战士', '魔法使', '僧侣', '骑士', '炼金术士'];
 export const ELEMENT_NAMES = ['火', '水', '土', '风', '月', '阳'];
@@ -130,7 +131,7 @@ export function buildCatalog(data, weaponData, manifest) {
     };
   });
   return {
-    characters, weapons,
+    characters, weapons, fallbackCharacters,
     stats: {
       cards: (data.cards || []).length,
       forms: characters.length,
@@ -147,10 +148,9 @@ export function buildCatalog(data, weaponData, manifest) {
 
 /** Identity-safe equip rules: same-class common weapons and this card's own relics. */
 export function compatibleWeapons(character, weapons) {
-  const ownCards = new Set([character.cardId, character.baseCardId, character.evolvedCardId].filter(Boolean).map(Number));
   const selected = new Map();
   for (const weapon of weapons || []) {
-    if (weapon.classId !== character.classId || (weapon.charaId > 0 && !ownCards.has(Number(weapon.charaId)))) continue;
+    if (!canEquip(character,weapon)) continue;
     const previous = selected.get(weapon.identity);
     if (!previous || weapon.evolution > previous.evolution || (weapon.evolution === previous.evolution && weapon.level > previous.level)) {
       selected.set(weapon.identity, weapon);

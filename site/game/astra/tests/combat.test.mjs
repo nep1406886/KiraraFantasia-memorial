@@ -6,6 +6,7 @@ import { damageValue, landOnPlatforms, seeded } from '../js/math.js';
 import { START_ROOM, getRoom, unlockBoss } from '../js/world.js';
 import {relicValue} from '../js/encounters.js';
 import {resolveAttack} from '../js/class-combat.js';
+import {encodeBackup,decodeBackup,installBackup,readSlots} from '../js/journey-backup.js';
 
 const saved = new Map();
 globalThis.localStorage = {
@@ -43,6 +44,68 @@ function makeGame({ reset = true, start = true, empty = true } = {}) {
   }
   return { game, calls, input };
 }
+
+test('backup files round trip both slots, reject invalid nested data and preserve the local saves on write failure', () => {
+  const {game}=makeGame({empty:false});
+  game.loadRoom('rose-hall');game.saveRun();
+  const catalog={characters:CHARACTERS,weapons:[]};
+  const run=game.savedJourney(), checkpoint=game.savedJourney(true);
+  const file=encodeBackup(run,checkpoint);
+  const backup=decodeBackup(file,catalog);
+  assert.deepEqual(backup,{run,checkpoint});
+  for (const corrupt of [
+    data=>data.version++, data=>data.checkpoint.seed++, data=>data.run.characterId='unknown',
+    data=>data.run.exploration.rooms['rose-hall'].survey=[17], data=>data.run.roomId='unknown',
+    data=>data.run.weaponId='unknown', data=>data.run.stats.time='broken',
+  ]) {
+    const data=JSON.parse(file);corrupt(data);
+    assert.throws(()=>decodeBackup(JSON.stringify(data),catalog));
+  }
+  delete backup.run.savedAt;
+  assert.deepEqual(decodeBackup(encodeBackup(backup.run,null),catalog),{run:backup.run,checkpoint:null});
+  const previous=readSlots(localStorage);
+  const full={...localStorage,setItem(key,value){if(key==='astra.checkpoint.v1')throw Error('quota');localStorage.setItem(key,value);}};
+  assert.throws(()=>installBackup(full,backup,previous),/quota/);
+  assert.deepEqual(readSlots(localStorage),previous);
+  assert.throws(()=>installBackup(localStorage,backup,[null,null]),/已更新/);
+  installBackup(localStorage,{run:backup.run,checkpoint:null},previous);
+  assert.equal(game.savedJourney(true),null);
+  assert.deepEqual(game.savedJourney(),backup.run);
+});
+
+test('all 27 walking routes round trip without changing screen position, velocity or carried class resources',()=>{
+  const {game,input}=makeGame();
+  for(const room of game.rooms)for(const door of room.doors){
+    for(const key of [door.requires,door.seal,door.shortcut].flat().filter(Boolean))game.exploration.flags[key]=true;
+  }
+  let count=0;
+  for(const room of game.rooms)for(const door of room.doors.filter(d=>d.walk?.side===1)){
+    game.loadRoom(room.id);game.roomClear=true;
+    const p=game.player;Object.assign(p,{x:door.walk.edge,y:door.y-26,vx:360,vy:-60,grounded:false,skillCd:1.5,invuln:.25});
+    p.job.chimes=2;game.camera=p.x-620;game.cameraY=p.y-440;
+    game.pendingAttacks.push({x:p.x+40,y:p.y-80,originX:p.x});
+    game.projectiles.push({x:p.x+60,y:p.y-20,friendly:true},{x:p.x,y:p.y,friendly:false});
+    input.hold('right');assert.ok(game.crossRoad(),door.id);
+    assert.equal(game.currentRoom.id,door.to);assert.equal(p.x-game.camera,620);assert.equal(p.y-game.cameraY,440);
+    assert.ok(input.has('right'));assert.deepEqual([p.vx,p.vy,p.grounded,p.skillCd,p.invuln,p.job.chimes],[360,-60,false,1.5,.25,2]);
+    assert.deepEqual(game.pendingAttacks,[{x:p.x+40,y:p.y-80,originX:p.x}]);
+    assert.deepEqual(game.projectiles,[{x:p.x+60,y:p.y-20,friendly:true}]);
+    input.clear();input.hold('left');p.vx=-360;game.roomClear=true;assert.ok(game.crossRoad());
+    assert.deepEqual([game.currentRoom.id,p.x,p.y],[room.id,door.walk.edge,door.y-26]);count++;
+  }
+  assert.equal(count,27);
+});
+
+test('a seal, a live boss and the wrong floor cannot be bypassed at walking boundaries',()=>{
+  const {game,input}=makeGame();
+  for(const [id,side] of [['moss-gallery',1],['root-sanctum',-1],['rose-entry',1]]){
+    game.loadRoom(id);const gate=game.currentRoom.doors.find(d=>d.walk?.side===side);
+    if(id==='root-sanctum')game.exploration.flags.roseSeal=true;
+    Object.assign(game.player,{x:gate.walk.edge,y:game.currentRoom.ground,vx:side*350});
+    input.hold(side>0?'right':'left');assert.equal(game.crossRoad(),false,id);
+    assert.equal(game.currentRoom.id,id);
+  }
+});
 
 test('dropping through a floor lands on the lower floor without consuming a jump press twice',()=>{
   const {game,input}=makeGame();game.loadRoom('script-hall');game.enemies=[];

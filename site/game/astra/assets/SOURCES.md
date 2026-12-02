@@ -1,5 +1,9 @@
 # ASTRA 素材来源与覆盖范围
 
+## 星谱剧场
+
+剧场封面使用仓库已有的琪拉拉立绘 `site/imgs/original-characters/Kirara_StandPic_0.png`，与原作海岸背景组合。三幕分别使用`scene_field.webp`、`scene_sea.webp`和`scene_library.webp`。终幕模型为原作弦乐器之石碑（资源编号 3100），战斗音乐为`bgm_battle_6_0.mp3`。乐句、关卡布局、首领招式、战斗提示与合成演奏音效由本项目编排。
+
 ## 原作场景适配（2026-11-28）
 
 `js/native-scenery.js` 为全部 60 房配置原作背景、对应材质及布景。室内外分开处理，房间用途优先于战斗生态分类；工房使用工房画面，书库使用书房画面。原作等距城镇建筑比例不适合横版平台，树屋、画具工房、钟楼、茶屋、茶壶屋、钥匙屋已退出当前布景，不再按房间加载。旧导出文件保留备查；星门、告示牌、篝火、灯具、魔法书和雕像继续按交互用途使用。
@@ -100,3 +104,9 @@ node --test --test-isolation=none site/game/astra/tests/catalog.test.mjs site/ga
 `assets/*.webp` 与 `assets/manifest.json` 中的旧图集仍用于二维后备表现。旧文件名 `kirara` / `kanna` / `raine` 是历史导出标签，不能作为真实卡牌身份数据；新目录以卡牌数据绑定资源 ID。其角色资源分别是 `320002`、`320501`、`320601`，普通敌人资源为 `10900`、`10000`、`10300`、`11600`、`10600`，Boss 图集资源为 `13600`、`8300`。
 
 旧离线导出工具仍位于 `tools/ds_sprite_export.html` 和 `tools/ds_sprite_export.py`。图集每帧 384×320，8 帧×5 动作；当前游戏已不再只依靠这些预渲染图集。
+六幅地图线稿由本地原作场景图 `site/asset/img/rl/ui/scene_*.webp` 派生。对应的源图、裁切和单色排线算法见 `tools/print_atlas.py`。
+
+凉亭入口和苔檐截取自 0030 的林间凉亭，桥石取自 0032 的地下石室。轮廓蒙版和加工过程见 `tools/cut_wayside.py`。
+
+`assets/places/bg_adv_btl_NNNN.webp` 用于可游玩房间的远景。原图为 Kirafan GitLab 素材组发布的 `https://kirafan.gitlab.io/assets/buckets/adv/background/bg_adv_btl_NNNN.png`，编号为 0001、0002、0003、0005、0014、0015、0016、0020、0025、0028、0030、0032。使用 `tools/convert_advbg.py` 的 `trim_padding` 裁去黑边，等比限制在 1552 × 1100 后以 WebP 质量 84 保存。原图版权归原权利人所有。
+本次六区调整另选用同一 `adv/background/` 目录下的 `bg_adv_com_01_13`、`bg_adv_com_01_16`、`bg_adv_com_02_30`、`bg_adv_com_02_39`、`bg_adv_com_02_45` 和 `bg_adv_btl_0022`、`bg_adv_btl_0026`、`bg_adv_btl_0029`、`bg_adv_btl_0035`、`bg_adv_btl_0036`。原文件为同名 PNG，游戏使用本地 WebP。祝福图沿用站内已有的原作道具图 `site/asset/img/rl/item/`，物件与祝福的对应表位于 `js/ui.js`。

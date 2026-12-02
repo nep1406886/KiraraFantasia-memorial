@@ -25,11 +25,29 @@ const ROOM_SCENES={
   'comet-walk':['moon','scene_field.webp'], 'starglass-lab':['script','scene_study.webp'],
 };
 const DISTRICT_SCENES={rose:'title.webp',script:'scene_study.webp',clock:'scene_forge.webp',tide:'scene_sea.webp',moon:'result.webp',crown:'scene_library.webp'};
+// Painted locations are assigned to the actual route, independently of its combat palette.
+const PLACES = {
+  'dawn-gate':5, 'moss-gallery':2, 'bough-spire':3, 'root-sanctum':1,
+  'rose-hall':30, 'rose-tower':3, 'rose-sanctum':1,
+  'ivory-atrium':14, 'choir-loft':16, 'rose-vault':30, 'petal-conservatory':30,
+  'script-vault':15, 'clock-vault':32, 'moon-gallery':25, 'lunar-bridge':25,
+  'crown-entry':14, 'crown-hall':16, 'crown-gallery':28, 'crown-tower':20, 'eclipse-throne':20,
+  'rose-entry':22, 'rose-gallery':'com_01_16',
+  'script-entry':35,'script-hall':35,'script-tower':36,'script-gallery':15,'script-sanctum':36,
+  'clock-entry':'com_02_30','clock-gallery':32,'clock-sanctum':32,
+  'tide-entry':'com_01_16','tide-hall':'com_01_13','tide-tower':'com_01_13','tide-vault':'com_02_39','tide-sanctum':'com_01_13',
+  'moon-entry':26,'moon-hall':'com_02_45','moon-tower':29,'moon-vault':'com_02_39','moon-sanctum':26,
+};
+export function backdropSource(file) {
+  return (file.startsWith('bg_adv_') || ['lichen.webp','roadstone.webp','arbor.webp'].includes(file) ? './assets/places/' : '../../asset/img/rl/ui/') + file;
+}
 export function sceneryStyle(room){return ROOM_SCENES[room.id]?.[0]||room.architecture||({forest:'rose',ruins:'crown',water:'tide',astral:'moon'}[room.biome])||'rose';}
 export function sceneryProfile(room){
   const style=sceneryStyle(room);
-  const background=room.architecture?DISTRICT_SCENES[style]:room.background||ROOM_SCENES[room.id]?.[1]||DISTRICT_SCENES[style];
-  const interior=['scene_study.webp','scene_room.webp','scene_forge.webp'].includes(background);
+  const place = PLACES[room.id];
+  const plate=typeof place==='number'?'btl_'+String(place).padStart(4,'0'):place;
+  const background = plate ? `bg_adv_${plate}.webp` : room.architecture?DISTRICT_SCENES[style]:room.background||ROOM_SCENES[room.id]?.[1]||DISTRICT_SCENES[style];
+  const interior=['scene_study.webp','scene_room.webp','scene_forge.webp'].includes(background)||Boolean(place&&['clock','script'].includes(style));
   return {style,background,interior,flowers:style==='rose'||(style==='moon'&&!interior),
     shelves:interior&&style==='script',wall:interior?(style==='clock'?'forge-bay':'study-bay'):null,
     // Interior art has a short sightline. Exterior art is a distant panorama.
@@ -118,6 +136,21 @@ export class NativeScenery {
   }
   walls(c,room,view){
     const profile=sceneryProfile(room);if(!profile.interior)return;
+    // The painted room owns the whole far wall. Only the ends of a reading
+    // gallery carry bookcases; leave the view through the interior open.
+    if(room.district){
+      if(profile.shelves){
+        const shelf=this.ready('shelves');
+        if(shelf)for(const p of room.platforms){
+          if(p.w<900)continue;
+          const x=p.x+p.w-130,h=206,w=h*shelf.width/shelf.height;
+          if(overlap(view,{x:x-w,y:p.y-h,w:w*2,h})){
+            c.drawImage(shelf,x-w,p.y-h,w,h);c.drawImage(shelf,x,p.y-h,w,h);
+          }
+        }
+      }
+      return;
+    }
     const wall=this.ready(profile.wall);if(!wall)return;
     const floors=[{x:0,y:room.ground,w:room.width},...room.platforms.filter(p=>!p.moving&&p.w>=700)];
     for(const p of floors){
@@ -155,7 +188,14 @@ export class NativeScenery {
     for(const {x,top,bottom} of this.structures.get(room)){
       const h=bottom-top;if(!overlap(view,{x:x-65,y:top,w:130,h}))continue;
       c.save();c.translate(x,top);
-      if(wood){
+      if(style==='moon'){
+        // The roof walk is suspended on sloping stays, open to the sky below.
+        c.strokeStyle='#526173';c.lineWidth=4;c.beginPath();c.moveTo(-5,h);c.lineTo(42,0);c.moveTo(4,h);c.lineTo(48,0);c.stroke();
+      }else if(style==='tide'){
+        const w=30;c.fillStyle=this.pattern(c,'stone')||'#68878a';
+        c.beginPath();c.moveTo(-w,0);c.lineTo(w,0);c.lineTo(15,45);c.lineTo(15,h-25);c.lineTo(28,h);c.lineTo(-28,h);c.lineTo(-16,h-25);c.lineTo(-16,45);c.fill();
+        c.fillStyle='#346c7490';c.fillRect(-15,0,30,h);
+      }else if(wood){
         c.fillStyle='#665044';c.fillRect(-11,0,22,h);c.fillStyle='#a7866355';c.fillRect(-10,0,3,h);c.fillStyle='#584538';
         c.beginPath();c.moveTo(-11,100);c.lineTo(-80,0);c.lineTo(-57,0);c.lineTo(11,100);c.closePath();c.fill();
         c.fillStyle='#cfb38c';c.fillRect(-13,3,26,4);c.fillRect(-13,h-8,26,4);
@@ -199,7 +239,13 @@ export class NativeScenery {
     }
     c.fillStyle='#1b243c55';c.fillRect(0,h-6,w,6);c.restore();return true;
   }
-  portal(c,door,open){return this.sprite(c,'stargate',door.x,door.y+3,146,open?.9:.5);}
+  portal(c,door,open){
+    if (door.to==='petal-conservatory' && this.scenery.game.currentRoom.id==='dawn-gate') {
+      const arbor=this.scenery.image('arbor.webp');
+      if(arbor.naturalWidth){const height=157,width=height*arbor.naturalWidth/arbor.naturalHeight;c.drawImage(arbor,door.x-width/2,door.y-height,width,height);return true;}
+    }
+    return this.sprite(c,'stargate',door.x,door.y+3,146,open?.9:.5);
+  }
   object(c,obj,kind){
     const interior=sceneryProfile(this.scenery.game.currentRoom).interior;
     const key=kind==='rest'?(interior?'lantern':'campfire'):kind==='seal'||kind==='treasure'?'grimoire':'noticeboard';

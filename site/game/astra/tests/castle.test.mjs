@@ -2,11 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {WORLD_ROOMS,getRoom,createExploration,migrateExploration,doorStatus,unlockBoss} from '../js/world.js';
 import {CASTLE_ROOMS,DISTRICTS} from '../js/castle-world.js';
-import {surveyRoom,surveyed,localMapSvg,mapExits,overviewRooms} from '../js/atlas.js';
+import {migrateChambers} from '../js/room-craft.js';
+import {surveyRoom,surveyed,localMapSvg,mapExits,overviewRooms,revisitExits} from '../js/atlas.js';
 import {visibleTerrain,TILE_LIMIT} from '../js/terrain-cache.js';
 import {landOnPlatforms,lerp} from '../js/math.js';
 import {SCENERY_ASSETS} from '../assets/scenery/manifest.js';
-import {sceneryComposition,sceneryProfile,sceneryBackdrop,scenerySupports} from '../js/native-scenery.js';
+import {sceneryComposition,sceneryProfile,sceneryBackdrop,scenerySupports,backdropSource} from '../js/native-scenery.js';
 import {readFileSync,existsSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 
@@ -48,6 +49,25 @@ test('local maps expose real lock reasons and never advertise an exit during an 
     assert.equal((svg.match(/class="atlas-exit /g)||[]).length,exits.length);
   }
 });
+test('revisit leads use surveyed doors, current abilities and the unvisited far side',()=>{
+  const state = createExploration();
+  const tower = getRoom('bough-spire');
+  const index = tower.doors.findIndex(door => door.to === 'glass-library');
+  const door = tower.doors[index];
+  state.visited.push(tower.id);
+  state.rooms[tower.id] = {};
+  const leads = () => revisitExits(WORLD_ROOMS, state);
+  surveyRoom(state.rooms[tower.id], tower, door.x, door.y - 2, 1, 1);
+  assert.deepEqual(leads(), []);
+  unlockBoss(state, 'warden');
+  assert.deepEqual(leads().map(lead => [lead.room.id, lead.number, lead.ability]), [[tower.id,index+1,'风步']]);
+  state.rooms[tower.id].survey = [];
+  assert.deepEqual(leads(), []);
+  surveyRoom(state.rooms[tower.id], tower, door.x, door.y - 2, 1, 1);
+  state.visited.push(door.to);
+  assert.deepEqual(leads(), []);
+});
+
 test('district routes keep compact adjacent entrances without revealing rooms beyond exploration',()=>{
   const exploration=createExploration();exploration.visited=['dawn-gate','rose-entry'];
   const points=overviewRooms(WORLD_ROOMS,exploration,'rose-entry','rose'),inside=points.filter(p=>!p.boundary);
@@ -58,8 +78,8 @@ test('district routes keep compact adjacent entrances without revealing rooms be
   assert.deepEqual(exploration.visited,['dawn-gate','rose-entry'],'rendering cannot modify exploration');
 });
 
-test('all six castle layouts are traversable with every actual floor collider enabled',()=>{
-  for(const room of CASTLE_ROOMS.filter(r=>r.district==='rose')){
+test('every wing has a traversable static route with actual floor colliders enabled',()=>{
+  for(const room of CASTLE_ROOMS){
     const surfaces=room.platforms.filter(p=>!p.moving),ground={x:32,y:room.ground,w:room.width-72},reached=new Set([ground]);let changed=true;
     while(changed){changed=false;for(const target of surfaces)if(!reached.has(target))for(const source of reached){
       if(Math.abs(source.y-target.y)>150||Math.max(0,source.x-target.x-target.w,target.x-source.x-source.w)>150)continue;
@@ -83,17 +103,19 @@ test('each seal and ability boss is necessary even when every reachable shortcut
   assert.equal(explore().reached.size,60);
   for(const missing of [...DISTRICTS.map(d=>d.seal),'warden','colossus'])assert.ok(!explore(missing).reached.has('eclipse-throne'),missing);
 });
-test('six complete wings add full-size branching spaces instead of one-screen nodes',()=>{
+test('six linked wings vary their length by purpose and put the prize within sight of a return',()=>{
   assert.equal(CASTLE_ROOMS.length,36);
   for(const d of DISTRICTS){const wing=CASTLE_ROOMS.filter(r=>r.district===d.id);
     assert.equal(wing.length,6);assert.equal(wing.filter(r=>r.rest).length,1);assert.equal(wing.filter(r=>r.seal).length,1);
-    assert.ok(wing.find(r=>r.layout==='gallery').width>=1440*4);
-    assert.ok(wing.find(r=>r.layout==='tower').height>=810*5);
-    assert.ok(wing.every(r=>r.doors.length>=2&&r.spawns.length>=10));
+    const gallery=wing.find(r=>r.layout==='gallery'),tower=wing.find(r=>r.layout==='tower'),vault=wing.find(r=>r.layout==='vault');
+    assert.ok(gallery.width>vault.width && gallery.width<=1440*2.6);
+    assert.ok(tower.height>=810*1.9 && tower.height<810*3);
+    assert.ok(wing.every(r=>r.width>=1440&&r.height>=810&&r.doors.length>=2&&r.spawns.length>=4));
+    assert.ok(vault.doors.some(d=>d.y===vault.treasure.y&&Math.abs(d.x-vault.treasure.x)<350));
     assert.equal(wing.filter(r=>r.reward).length,1);
     assert.equal(wing.filter(r=>r.treasure).length,1);
   }
-  assert.ok(WORLD_ROOMS.reduce((n,r)=>n+r.width*r.height,0)>63061300*6);
+  assert.equal(new Set(CASTLE_ROOMS.filter(r=>r.layout==='gallery').map(r=>r.width)).size,6);
 });
 test('all seal chambers identify four actual guardian slots independently of patrols',()=>{
   for(const r of CASTLE_ROOMS.filter(r=>r.seal)){
@@ -112,13 +134,26 @@ test('legacy migration preserves routes but cannot invent boss abilities or shor
   assert.equal(migrateExploration(createExploration()).legacyRoutes,undefined);
 });
 test('local exploration records only viewed cells, survives serialization and hides distant rewards',()=>{
-  const room=getRoom('rose-vault'),state={};surveyRoom(state,room,0,room.height-810);
+  const room=getRoom('rose-vault'),state={};surveyRoom(state,room,0,room.ground-100,400,110);
   assert.ok(surveyed(state,100,room.ground));assert.ok(!surveyed(state,room.treasure.x,room.treasure.y));
-  const initial=state.survey.length;surveyRoom(state,room,0,room.height-810);assert.equal(state.survey.length,initial);
+  const initial=state.survey.length;surveyRoom(state,room,0,room.ground-100,400,110);assert.equal(state.survey.length,initial);
   let svg=localMapSvg(room,state,createExploration());assert.ok(!svg.includes('>宝</text>'));
   surveyRoom(state,room,room.treasure.x-300,room.treasure.y-500);
   assert.ok(surveyed(JSON.parse(JSON.stringify(state)),room.treasure.x,room.treasure.y));
   svg=localMapSvg(room,state,createExploration());assert.ok(svg.includes('>宝</text>'));
+});
+
+test('original tower saves retain the surveyed summit, collected relic, wounded patrol and mid-tower footing',()=>{
+  const room=getRoom('rose-tower');
+  const oldGround=3970,oldTop=oldGround-27*130;
+  const state={survey:[`2,${Math.floor((oldTop-2)/270)}`],relics:[true],defeated:['0'],enemies:[{spawnKey:'1',x:1140,y:oldGround,hp:8,maxHp:19}],rewardClaimed:true};
+  const saved={roomId:room.id,player:{x:650,y:oldGround-260,footing:{index:1,offset:70}},exploration:{rooms:{[room.id]:state},flags:{roseSeal:true}}};
+  migrateChambers(saved);
+  assert.equal(saved.player.x,650);assert.equal(saved.player.y,room.platforms[1].y);
+  assert.ok(surveyed(state,...room.ports.out));assert.equal(state.relics[0],true);
+  assert.equal(state.enemies.length,1);assert.equal(state.enemies[0].hp,8);assert.equal(state.enemies[0].y,room.ground);
+  assert.deepEqual(state.defeated,['0']);assert.ok(state.rewardClaimed&&saved.exploration.flags.roseSeal);
+  const once=structuredClone(saved);migrateChambers(saved);assert.deepEqual(saved,once);
 });
 test('terrain builds only visible tiles and its cache remains bounded while traversing a large room',()=>{
   const room=getRoom('rose-gallery'),entry={};let builds=0;
@@ -165,11 +200,13 @@ test('room purpose selects matching scenery instead of borrowing the combat biom
   for(const id of ['glass-library','mirror-archive','starglass-lab','script-hall']){
     const profile=sceneryProfile(getRoom(id));assert.equal(profile.style,'script',id);assert.ok(profile.shelves&&profile.interior);
   }
-  for(const id of ['tide-aqueduct','coral-reservoir','tide-hall'])assert.equal(sceneryBackdrop(getRoom(id)),'scene_sea.webp',id);
+  for(const id of ['tide-aqueduct','coral-reservoir'])assert.equal(sceneryBackdrop(getRoom(id)),'scene_sea.webp',id);
+  assert.equal(sceneryBackdrop(getRoom('tide-hall')),'bg_adv_com_01_13.webp');
+  assert.equal(sceneryBackdrop(getRoom('script-hall')),'bg_adv_btl_0035.webp');
   assert.equal(sceneryBackdrop({...getRoom('glass-library'),background:'scene_room.webp'}),'scene_room.webp');
   assert.equal(sceneryProfile(getRoom('crown-hall')).flowers,false);
   for(const room of WORLD_ROOMS){
-    const profile=sceneryProfile(room);assert.ok(existsSync(new URL('../../../asset/img/rl/ui/'+profile.background,import.meta.url)),room.id);
+    const profile=sceneryProfile(room);assert.ok(existsSync(new URL('../'+backdropSource(profile.background),import.meta.url)),room.id);
     assert.ok(!profile.interior||!profile.flowers,room.id);
   }
 });

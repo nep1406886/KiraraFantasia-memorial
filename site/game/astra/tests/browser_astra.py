@@ -28,7 +28,7 @@ def main():
         try:
             page.goto(URL,wait_until='domcontentloaded');page.bring_to_front()
             page.wait_for_function('window.__ASTERISM__?.ui.catalog.characters.length===1281')
-            page.wait_for_function('''()=>{const image=document.querySelector('.title-card img');return image?.complete&&image.naturalWidth>0;}''')
+            page.wait_for_function('''()=>{const image=document.querySelector('.camp-card');return image?.complete&&image.naturalWidth>0;}''')
             shot('01-title');record('complete catalog and title',state('g.catalog.stats'))
             page.locator('[data-action="library"]').first.click()
             assert page.locator('.character-tile').count()==24
@@ -59,7 +59,7 @@ def main():
             page.keyboard.down('j');page.wait_for_function(f'{G}.player.combo>=2');page.keyboard.up('j')
             shot('04-combat');record('real melee hits and combo',state('g.stats.damage'))
             fixture('Clear lane for K and dash','g.enemies=[];g.projectiles=[];g.player.skillCd=0;g.hitstop=0;')
-            page.keyboard.down('k');page.wait_for_function(f'{G}.player.charge>=.8');page.keyboard.up('k')
+            page.keyboard.down('k');page.wait_for_function(f'{G}.player.charge>=1');page.keyboard.up('k')
             page.wait_for_function(f'{G}.projectiles.some(p=>p.friendly&&p.r>=20)')
             fixture('Reset dash cooldown','g.player.dashCd=0;');page.keyboard.press('Shift');page.wait_for_function(f'{G}.player.dashCd>.1')
             record('charged shot and dash input')

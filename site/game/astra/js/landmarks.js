@@ -96,10 +96,26 @@ export function drawUpdrafts(c,room,time,p){
     c.strokeStyle='#e5fff4';c.lineWidth=2;
     for(let i=0;i<13;i++){
       const rise=(time*90+i*h/13)%h,xx=x+w*(.25+(i%3)*.25)+Math.sin(time+i)*8,yy=bottom-rise;
-      c.globalAlpha=Math.sin(rise/h*Math.PI)*.65;c.beginPath();c.moveTo(xx-6,yy+7);c.lineTo(xx,yy);c.lineTo(xx+6,yy+7);c.stroke();
+      c.globalAlpha=Math.sin(rise/h*Math.PI)*.8;c.beginPath();
+      if(wind.current==='water')c.arc(xx,yy,4+i%4,0,TAU);
+      else {c.moveTo(xx-11,yy+19);c.quadraticCurveTo(xx+10,yy+9,xx+3,yy-8);}
+      c.stroke();
     }
-    c.globalAlpha=.9;ellipse(c,x+w/2,bottom-3,w*.48,9,'#b0daca88',p.gold);
-    c.font='600 14px "Noto Sans SC",sans-serif';c.textAlign='center';c.fillStyle='#426d79';c.strokeStyle='#f5fff4';c.lineWidth=4;
-    c.strokeText('跃入风道 · 托举上升',x+w/2,bottom-33);c.fillText('跃入风道 · 托举上升',x+w/2,bottom-33);c.restore();
+    c.globalAlpha=.9;
+    const water = wind.current === 'water';
+    const center = x + w / 2;
+    ellipse(c,center,bottom-3,w*.48,9,water?'#337c81':'#536279',p.gold);
+    ellipse(c,center,bottom-5,w*.37,5,water?'#84d5ce':'#b9cfe2');
+    // Curves draw the eye up from the intake even when motion is reduced.
+    c.strokeStyle = water ? '#daf8e8' : '#e4e8ed';
+    c.lineWidth = 2.5;
+    for (const side of [-1,1]) {
+      c.beginPath();
+      c.moveTo(center + side * w * .36, bottom - 7);
+      c.bezierCurveTo(center + side * w * .15, bottom - 26,
+        center + side * w * .38, bottom - 48, center + side * w * .24, bottom - 74);
+      c.stroke();
+    }
+    c.restore();
   }
 }

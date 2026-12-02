@@ -1,4 +1,5 @@
-// Hand-authored wings share construction primitives, not random room layouts.
+import {buildChamber} from './room-craft.js';
+// Original slot geometry is the reference for migrating older castle saves.
 // All coordinates describe feet on one-way surfaces; no decorative wall collides.
 export const DISTRICTS = [
   {id:'rose',name:'蔷薇外城',seal:'roseSeal',sealName:'蔷薇纹章',biome:'forest',map:[-5,-2],background:'scene_village.webp',enemies:['wolf','shell','bomber','fairy'],names:['蔷薇迎风道','花冠双层庭','缠枝望楼','花窗空中廊','香草旧宝库','蔷薇守誓庭']},
@@ -11,11 +12,32 @@ export const DISTRICTS = [
 const platform=(r,x,y,w=320)=>{const p={x,y,w};r.platforms.push(p);return p;};
 const at=(p,offset=.5)=>[p.x+p.w*offset,p.y];
 function flight(r,x,y,count,dx=260){let last;for(let i=0;i<count;i++)last=platform(r,x+i*dx,y-(i+1)*130);return last;}
+// Each floor plan specifies the stair foot and horizontal stride, and the
+// position of the cut in the floor above. Rest points and door slots stay fixed.
+const passages = {
+  rose:   [[.10,245,.43],[.80,-235,.50],[.19,245,.55],[.85,-250,.46]],
+  script: [[.17,175,.56],[.48,-175,.44],[.23,175,.50],[.52,175,.54]],
+  clock:  [[.22,255,.52],[.73,-255,.48],[.22,255,.52],[.73,-255,.48]],
+  tide:   [[.08,270,.46],[.40,270,.56],[.83,-230,.49],[.52,-245,.43]],
+  moon:   [[.68,-305,.43],[.19,305,.55],[.77,-305,.51],[.12,305,.47]],
+  crown:  [[.12,230,.46],[.79,-230,.54],[.38,190,.49],[.64,-190,.51]],
+};
+const towerLanes = {
+  rose:[260,580,900,1220,1540,1220,900,580],
+  script:[440,610,785,960,750,545,325,170],
+  clock:[510,785,1060,1335,1510,1260,1010,760],
+  tide:[180,395,640,880,1110,900,675,410],
+  moon:[300,645,990,1335,1680,1360,1010,660],
+  crown:[480,690,900,1110,1340,1080,840,600],
+};
 function floors(r,count){
   for(let level=0;level<count;level++){
     const y=r.ground-level*520;
-    flight(r,level%2?r.width-650:350,y,4,level%2?-240:240);
-    const gapX=r.width*.48;
+    const [foot,stride,opening]=passages[r.district][level];
+    flight(r,Math.round(r.width*foot),y,4,stride);
+    // Both long galleries retain the same patrol slots and loot indices.
+    const gapLimit=r.layout==='vault' && level===count-1 ? r.width*.55-190 : r.width-1610;
+    const gapX=Math.max(1480,Math.min(gapLimit,Math.round(r.width*opening)));
     platform(r,260,y-520,gapX-260);platform(r,gapX+140,y-520,r.width-gapX-400);
   }
 }
@@ -31,8 +53,8 @@ function geometry(r,kind){
     floors(r,4);r.ports={in:[90,g],out:[r.width-480,g-2080]};
   }else if(kind==='tower'){
     for(let i=0;i<27;i++){
-      const phase=i%8,lane=phase<=4?phase:8-phase;
-      platform(r,260+lane*320,g-(i+1)*130,i%8===4?440:320);
+      const phase=i%8;
+      platform(r,towerLanes[r.district][phase],g-(i+1)*130,phase===4?440:320);
     }
     r.ports={in:[90,g],out:at(r.platforms[26]),side:at(r.platforms[12],.75)};
     r.platforms.push({x:780,y:g-260,w:190,moving:true,rangeX:0,rangeY:130,speed:.6,phase:0});
@@ -57,7 +79,7 @@ export const CASTLE_ROOMS=[];
 for(const d of DISTRICTS)for(let i=0;i<kinds.length;i++){
   const kind=kinds[i],[width,height]=sizes[i];
   const r={id:d.id+'-'+kind,name:d.names[i],district:d.id,districtName:d.name,sealFlag:d.seal,sealName:d.sealName,biome:d.biome,background:d.background,
-    subtitle:d.name+' · '+['灯火、上下层通路与归途','交错楼层 · 选择突破顺序','四屏竖井 · 在守卫之间攀升','长距离支路 · 高台与下层交织','隐藏遗珍 · 返回旧城的另一条路','击退纹章守卫 · 接通回程捷径'][i],
+    subtitle:d.name+' · '+['灯边岔路','交错楼层','折返登塔','桥上与桥下','遗珍与归途','守誓祭台'][i],
     width,height,ground:height-110,map:{x:d.map[0]+offsets[i][0],y:d.map[1]+offsets[i][1]},
     architecture:d.id,layout:kind,pace:['patrol','assault','climb','patrol','trial','assault'][i],reward:kind==='hall',
     platforms:[],doors:[],spawns:[],hazards:[],risk:kind==='vault',danger:kind==='vault'};
@@ -77,8 +99,21 @@ for(const d of DISTRICTS)for(let i=0;i<kinds.length;i++){
     }
   }
   r.legacySpawnCount=r.spawns.length;
+  if(kind==='hall'||kind==='tower'){
+    // Optional shortcuts are added after patrol assignment. Each has a static
+    // stair route and an anchored boarding place even if the player ignores it.
+    if(d.id==='clock') {
+      const bottom=kind==='hall'?r.ground-130:r.ground-390;
+      const rise=kind==='hall'?520:650;
+      r.platforms.push({x:kind==='hall'?1460:1140,y:bottom-rise/2,w:215,moving:true,rangeX:0,rangeY:rise/2,speed:.66,phase:0,guide:'lift'});
+    }
+    if(d.id==='tide'||d.id==='moon') {
+      const x=kind==='hall'?(d.id==='tide'?1480:2080):(d.id==='tide'?780:1230);
+      r.updrafts=[{x,w:180,bottom:r.ground,top:r.ground-(kind==='hall'?660:1040),current:d.id==='tide'?'water':'wind'}];
+    }
+  }
   if(['entry','gallery','hall'].includes(kind))r.hazards.push({x:width-1400,y:r.ground,w:90,type:i%2?'geyser':'thorns',period:5.6,phase:.4,duration:1});
-  CASTLE_ROOMS.push(r);
+  CASTLE_ROOMS.push(buildChamber(r));
 }
 
 // Outer gates are deliberately on existing surfaces. Old spawn/platform indices

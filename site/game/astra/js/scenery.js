@@ -3,13 +3,14 @@ import {GardenArt} from './garden.js';
 import {drawUpdrafts} from './landmarks.js';
 import {hazardPhase} from './encounters.js';
 import {castlePalette,drawCastleMotion} from './castle-art.js';
-import {NativeScenery,sceneryBackdrop,sceneryProfile} from './native-scenery.js';
+import {NativeScenery,sceneryBackdrop,sceneryProfile,backdropSource} from './native-scenery.js';
+import {drawChamberWorks,drawRoadworks,drawWaysideDeck} from './wayside.js';
 import {visibleTerrain} from './terrain-cache.js';
+import {drawRecitalWings} from './recital-art.js';
 
 const VIEW_W = 1440;
 const VIEW_H = 810;
 const TAU = Math.PI * 2;
-const ART = '../../asset/img/rl/ui/';
 
 // All horizontal top edges below are the collision surface itself. Decorations
 // live below those edges or in the backdrop; none introduce extra ledges.
@@ -56,6 +57,7 @@ export class Scenery {
     this.renderer = renderer;
     this.rooms = new Map();
     this.images = new Map();
+    this.movingDecks = new WeakMap();
     this.assetRevision = 0;
     this.garden = new GardenArt(this);
     this.nativeArt = new NativeScenery(this);
@@ -72,7 +74,14 @@ export class Scenery {
 
   image(file) {
     if (!this.images.has(file)) {
-      const image = this.renderer.load(ART + file);
+      const image = this.renderer.load(backdropSource(file));
+      if (file.startsWith('bg_adv_')) {
+        const retained = [...this.images.keys()].filter(key => key.startsWith('bg_adv_'));
+        if (retained.length >= 3) {
+          this.images.delete(retained[0]);
+          this.renderer.images.delete(backdropSource(retained[0]));
+        }
+      }
       if (!image.complete) image.addEventListener('load', () => { this.assetRevision++; }, {once: true});
       this.images.set(file, image);
     }
@@ -87,6 +96,7 @@ export class Scenery {
   }
 
   roomEntry(room) {
+    room = room.sceneryTemplate || room;
     let entry = this.rooms.get(room);
     if (!entry) {
       entry = {tiles: null, backdrop: null, backdropKey: ''};
@@ -99,9 +109,9 @@ export class Scenery {
     return entry;
   }
 
-  background() {
+  background(room=this.game.currentRoom, viewX=this.game.camera, viewY=this.game.cameraY) {
     const g = this.game;
-    const room = g.currentRoom || {biome: 'forest', width: VIEW_W, height: VIEW_H};
+    room ||= {biome:'forest',width:VIEW_W,height:VIEW_H};
     const c = this.context;
     const palette = this.palette(room);
     const profile = sceneryProfile(room);
@@ -124,12 +134,12 @@ export class Scenery {
         const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight);
         const w = image.naturalWidth * scale;
         const h = image.naturalHeight * scale;
-        b.filter=profile.interior?'saturate(.55) brightness(.38)':'saturate(.82) brightness(.96)';
+        b.filter=profile.interior?(room.district?'saturate(.76) brightness(.86)':'saturate(.55) brightness(.38)'):'saturate(.82) brightness(.96)';
         b.drawImage(image, (width - w) / 2, (height - h) * profile.focus, w, h);
         b.filter='none';
         // One cached atmospheric veil separates distant painted detail from
         // the interactive plane; no per-frame blur or full-screen filtering.
-        b.fillStyle=profile.interior?'#25293966':'#e5edf02b';
+        b.fillStyle=profile.style==='tide'&&room.district?'#285c7042':profile.interior?(room.district?'#342c3d25':'#25293966'):'#e5edf02b';
         b.fillRect(0,0,width,height);
       }
       // A moonlit tint is applied once, while the illustration cache is built.
@@ -156,11 +166,12 @@ export class Scenery {
       rim.addColorStop(1, '#f5e2d81b');
       b.fillStyle = rim;
       b.fillRect(0, 0, width, height);
+      drawRecitalWings(b, room.id, width, height);
       entry.backdrop = backdrop;
       entry.backdropKey = key;
     }
-    const cameraX = clamp(g.camera || 0, 0, roomWidth - VIEW_W);
-    const cameraY = clamp(g.cameraY || 0, 0, roomHeight - VIEW_H);
+    const cameraX = clamp(viewX || 0, 0, roomWidth - VIEW_W);
+    const cameraY = clamp(viewY || 0, 0, roomHeight - VIEW_H);
     const x = -36 - (roomWidth > VIEW_W ? cameraX / (roomWidth - VIEW_W) * driftX : 0);
     const y = -32 - (roomHeight > VIEW_H ? cameraY / (roomHeight - VIEW_H) * driftY : 0);
     c.drawImage(entry.backdrop, x, y);
@@ -196,28 +207,33 @@ export class Scenery {
     c.restore();
   }
 
-  terrain() {
-    const room = this.game.currentRoom;
+  terrain(room=this.game.currentRoom, viewX=this.game.camera, viewY=this.game.cameraY) {
     if (!room) return;
     const c = this.context;
     const entry = this.roomEntry(room);
     const palette = this.palette(room);
     this.nativeArt.prepare(room);
-    const left = (this.game.camera || 0) - 4;
-    const top = (this.game.cameraY || 0) - 4;
+    const left = (viewX || 0) - 4;
+    const top = (viewY || 0) - 4;
     const tiles=visibleTerrain(entry,room,left,top,this.assetRevision,(x,y,w,h)=>this.buildTerrainTile(room,palette,x,y,w,h));
     for (const tile of tiles) {
       c.drawImage(tile.canvas, tile.x, tile.y);
     }
-    this.motionStats=drawCastleMotion(c,room,{x:this.game.camera||0,y:this.game.cameraY||0},this.game.roomTime||0,this.game.settings.reducedMotion,this.nativeArt);
+    if(top+VIEW_H+4>room.height){
+      c.fillStyle=palette.dark;c.fillRect(0,room.height,room.width,top+VIEW_H+4-room.height);
+    }
+    this.motionStats=drawCastleMotion(c,room,{x:viewX||0,y:viewY||0},this.game.roomTime||0,this.game.settings.reducedMotion,this.nativeArt);
     for (const platform of room.platforms || []) {
       if (!platform.moving) continue;
-      this.drawPlatform(c, platform.x, platform.y, platform.w, palette, false, hash(platform.id || platform.w), true);
+      if (platform.x + platform.w + 18 < left || platform.x - 18 > left + VIEW_W + 8) continue;
+      if(platform.guide==='lift') this.liftRig(c,platform);
+      if (platform.y + 64 < top || platform.y > top + VIEW_H + 8) continue;
+      this.drawMovingDeck(c, platform, palette);
       this.platformLight(c, platform, palette);
     }
     this.hazards(c, room, palette);
-    drawUpdrafts(c,room,this.game.roomTime||0,palette);
-    this.floorLight(c, room, palette);
+    drawUpdrafts(c,room,this.game.settings.reducedMotion?0:this.game.roomTime||0,palette);
+    this.floorLight(c, room, palette, viewX);
   }
 
   buildTerrainTile(room,palette,x,y,width,height) {
@@ -230,6 +246,8 @@ export class Scenery {
     const ground = room.ground ?? height - 160;
     const seed = hash(room.id || room.name || room.biome);
     this.nativeArt.draw(c,room);
+    if(room.district)drawChamberWorks(c,room,this.nativeArt,room.district==='rose'?this.image('roadstone.webp'):null);
+    if(palette.nativeStyle==='rose' && !this.game.recital) drawRoadworks(c,room,this.image('roadstone.webp'));
     this.drawPlatform(c, -12, ground, width + 24, palette, true, seed, false, height - ground + 20);
     for (const solid of room.solids || []) {
       this.drawPlatform(c, solid.x, solid.y, solid.w, palette, true, seed ^ hash(`${solid.x}:${solid.y}`), false, solid.h);
@@ -240,6 +258,10 @@ export class Scenery {
   }
 
   drawPlatform(c, x, y, width, palette, ground, seed, moving = false, depth) {
+    if (palette.nativeStyle==='rose' && !moving && !this.game.recital) {
+      drawWaysideDeck(c,x,y,width,ground,depth,seed,this.image('roadstone.webp'),this.image('lichen.webp'));
+      return;
+    }
     if(this.nativeArt.platform(c,x,y,width,palette,ground,moving,depth))return;
     const random = seeded(seed);
     const h = depth ?? (palette.grass ? 38 : 34);
@@ -435,6 +457,34 @@ export class Scenery {
     c.restore();
   }
 
+  drawMovingDeck(c, platform, palette) {
+    let deck = this.movingDecks.get(platform);
+    if (!deck || deck.revision !== this.assetRevision) {
+      const canvas = makeCanvas(platform.w, 48);
+      this.drawPlatform(canvas.getContext('2d'), 0, 0, platform.w, palette, false, hash(platform.id || platform.w), true);
+      deck = {canvas, revision: this.assetRevision};
+      this.movingDecks.set(platform, deck);
+    }
+    c.drawImage(deck.canvas, platform.x, platform.y);
+  }
+
+  liftRig(c,p) {
+    const top=p.baseY-p.rangeY-155, bottom=p.baseY+p.rangeY+24;
+    c.save();
+    for(const x of [p.x+16,p.x+p.w-16]){
+      c.fillStyle='#554c40';c.fillRect(x-3,top,6,bottom-top);
+      c.strokeStyle='#c4a873';c.lineWidth=2;c.beginPath();c.moveTo(x+4,top);c.lineTo(x+4,p.y);c.stroke();
+      c.fillStyle='#b09971';c.beginPath();c.arc(x,top,15,0,TAU);c.fill();
+      c.strokeStyle='#51483a';c.lineWidth=4;c.beginPath();c.arc(x,top,11,0,TAU);c.stroke();
+      c.fillStyle='#4b4442';c.fillRect(x-3,top-3,6,6);
+    }
+    c.fillStyle='#887457';c.fillRect(p.x+16,top-6,p.w-32,7);
+    const weightY=top+(p.baseY+p.rangeY-p.y)*.75+20;
+    c.fillStyle='#b39668';c.fillRect(p.x+p.w+4,top,2,weightY-top);
+    c.fillStyle='#5f5550';c.fillRect(p.x+p.w-2,weightY,16,57);c.fillStyle='#c5a573';c.fillRect(p.x+p.w-3,weightY+10,18,4);
+    c.restore();
+  }
+
   hazards(c, room, palette) {
     c.save();
     for (const hazard of room.hazards || []) {
@@ -503,10 +553,10 @@ export class Scenery {
     c.restore();
   }
 
-  floorLight(c, room, palette) {
+  floorLight(c, room, palette, viewX) {
     if (!palette.water && !palette.night) return;
     const ground = room.ground ?? (room.height || VIEW_H) - 160;
-    const left = Math.max(0, this.game.camera || 0);
+    const left = Math.max(0, viewX || 0);
     const time = this.game.clock || 0;
     c.save();
     c.lineWidth = 1;
