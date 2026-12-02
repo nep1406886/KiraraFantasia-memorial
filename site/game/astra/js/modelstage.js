@@ -277,7 +277,7 @@ export class ModelStage {
 
   selectAnimation(record, entity) {
     const guarding=record.player&&entity.character?.classId===3&&entity.charging&&entity.attackTime<=0;
-    const state = entity.dashTime > 0 ? 'run' : guarding?'guard':entity.anim || 'idle';
+    const state = entity.dashTime > 0 ? 'run' : guarding?'guard':record.player&&entity.charging?'charge':entity.anim || 'idle';
     const requested = record.player && state==='attack' ? entity.attackClip : entity.nativeClip;
     const native = ['attack', 'skill'].includes(state) && requested && record.names.includes(requested) ? requested : '';
     const repeatAttack = ['attack', 'skill', 'hit'].includes(state) && (entity.animTime || 0) + .015 < record.lastTime;
@@ -285,17 +285,17 @@ export class ModelStage {
     if (record.state === state && record.native === native && !repeatAttack) return;
     record.state = state;
     record.native = native;
-    if(state==='guard')record.guardPoseTime=0;
+    if(state==='guard'||state==='charge')record.guardPoseTime=0;
     // Dedicated cut-in clips animate the independent head rig in stage space.
     // Class skills are authored battle poses and keep body, head and weapon
     // together after stage root motion is locked to the collision position.
     const candidates = record.player
-      ? { idle: ['idle'], run: ['battle_run', 'run', 'idle'], jump: ['battle_run', 'idle'], guard:['attack','idle'], attack: ['attack', 'class_skill_1'], hit: ['damage', 'idle'], skill: ['class_skill_3', 'class_skill_1', 'attack'] }
+      ? { idle: ['idle'], run: ['battle_run', 'run', 'idle'], jump: ['battle_run', 'idle'], guard:['attack','idle'], charge:['class_skill_2','attack','idle'], attack: ['attack', 'class_skill_1'], hit: ['damage', 'idle'], skill: ['class_skill_3', 'class_skill_1', 'attack'] }
       : { idle: ['idle'], run: ['run', 'idle'], jump: ['idle'], attack: ['skill_0', 'attack', 'skill_1'], hit: ['damage', 'idle'], skill: ['skill_1', 'skill_0'] };
     const name = native || (candidates[state] || [state, 'idle']).find(value => record.names.includes(value)) || record.names[0];
     if (!name) return;
     const loop = ['idle', 'run', 'jump'].includes(state);
-    const duration = loop ? 0 : state==='guard'?1:state === 'hit' ? .28 : record.player ? Math.max(.22, state==='attack'?entity.attackDuration||entity.attackTime||.5:entity.attackTime||.5) : Math.max(.3, entity.attackDuration || entity.aiAction?.windup || (entity.boss ? 1.05 : .7));
+    const duration = loop ? 0 : (state==='guard'||state==='charge')?1:state === 'hit' ? .28 : record.player ? Math.max(.22, state==='attack'?entity.attackDuration||entity.attackTime||.5:entity.attackTime||.5) : Math.max(.3, entity.attackDuration || entity.aiAction?.windup || (entity.boss ? 1.05 : .7));
     if (record.actor) record.actor.play(name, { fade: .045, loop, duration });
     else {
       const clip = record.animations.find(a => a.name === name);
@@ -315,6 +315,7 @@ export class ModelStage {
     // Hold the original attack's shield-ready preparation, before the thrust.
     // Advancing only this actor preserves pause and leaves shared clips intact.
     if(record.state==='guard'){dt=Math.min(dt,Math.max(0,.18-record.guardPoseTime));record.guardPoseTime+=dt;}
+    if(record.state==='charge'){const target=.06+.20*entity.charge;dt=Math.min(dt,Math.max(0,target-record.guardPoseTime));record.guardPoseTime+=dt;}
     const actionFrame = record.player ? null : enemyActionFrame(entity);
     if (record.actor) record.actor.update(dt);
     else if (actionFrame !== null && record.enemyAction && record.state === 'attack') {

@@ -1,9 +1,12 @@
-import {loadCatalog, compatibleWeapons, CLASS_NAMES, ELEMENT_NAMES, fallbackCharacters} from './catalog.js';
+import {loadCatalog, CLASS_NAMES, ELEMENT_NAMES, fallbackCharacters} from './catalog.js';
+import {WINTER_ART,WINTER_FIRESIDE_ART,isBound,winterForm} from './winter.js';
+import {VISITORS,visitorArt} from './field-finds.js';
 import {doorStatus,getRoom,nextObjective} from './world.js';
 import {DISTRICTS} from './castle-world.js';
 import {terrainStamp,overviewRooms} from './atlas.js';
 import {BOONS, SYNERGIES, TIER_LABELS, activeSynergies, synergyHintFor} from './data.js';
 import {classKit} from './class-combat.js';
+import {STARTER_CARDS,initialForm,nextForm,EVOLUTION_BOONS,EVOLUTION_HP} from './card-progression.js';
 import {classReadout} from './class-state.js';
 import {encounterProfile} from './encounters.js';
 import {ACTS, PARTS, ARRANGEMENTS, chooseArrangement, draftOptions} from './recital.js';
@@ -37,7 +40,7 @@ function boonArt(boon) {
   const item=boonItems[boon.id];
   return item?`<img class="boon-art" src="../../asset/img/rl/item/${item}.webp" alt="">`:esc(boon.icon);
 }
-const controls = character => {const kit=classKit(character);return `<div class="class-guide"><b>${kit.name} · ${kit.primary}</b><p>${kit.desc}</p><p>基础蓄满 ${kit.chargeTime} 秒 · K 轻放 / 蓄满冷却 ${kit.cooldown.join(' / ')} 秒，攻速会缩短冷却。${character?.classId===2?'圣歌收束冷却 2.2 秒。':''}<br>J 普攻、K 技能与 Q 终结分别使用对应祝福；持续领域也能触发命中祝福，终结伤害不回能。</p></div><div class="control-grid"><span><kbd>A / D · ← / →</kbd>移动</span><span><kbd>空格 · ↓ 空格</kbd>跳跃 / 二段跳 · 下穿平台</span><span><kbd>J · ↑ J</kbd>${kit.primary} / 上挑式</span><span><kbd>↓ J</kbd>空中下坠攻击</span><span><kbd>轻按 / 按住 K → 松开</kbd>${kit.skill}</span><span><kbd>Shift / L</kbd>闪身 / 完美闪避</span><span><kbd>Q</kbd>${kit.ultimate}</span><span><kbd>E</kbd>互动 / 经过门扉</span><span><kbd>M</kbd>探索地图</span><span><kbd>Esc</kbd>暂停 / 返回</span></div>`;};
+const controls = character => {const kit=classKit(character);return `<div class="class-guide"><b>${kit.name} · ${kit.primary}</b><p>${kit.desc}</p><p>基础蓄满 ${kit.chargeTime} 秒 · K 轻放 / 蓄满冷却 ${kit.cooldown.join(' / ')} 秒，攻速会缩短冷却。${character?.classId===2?'圣歌收束冷却 2.2 秒。':''}<br>J 普攻、K 技能与 Q 终结分别使用对应祝福；持续领域也能触发命中祝福，终结伤害不回能。</p></div><div class="control-grid"><span><kbd>A / D · ← / →</kbd>移动</span><span><kbd>空格 · ↓ 空格</kbd>跳跃 / 二段跳 · 下穿平台</span><span><kbd>J · ↑ J</kbd>${kit.primary} / 上挑式</span><span><kbd>↓ J</kbd>${character?.classId===-1?'空中斜射飞雪':'空中下坠攻击'}</span><span><kbd>轻按 / 按住 K → 松开</kbd>${kit.skill}</span><span><kbd>Shift / L</kbd>闪身 / 完美闪避</span><span><kbd>Q</kbd>${kit.ultimate}</span><span><kbd>E</kbd>互动 / 经过门扉</span><span><kbd>M</kbd>探索地图</span><span><kbd>Esc</kbd>暂停 / 返回</span></div>`;};
 const regionNames = {forest:'翠风原野',ruins:'白金遗庭',water:'星潮水道',astral:'月影星庭'};
 
 function visitedSet(game) {
@@ -52,7 +55,7 @@ export class UI {
     this.game = game;
     this.catalog = {characters:[],weapons:[],stats:{}};
     this.selected = null;
-    this.weapon = null;
+    this.previewEvolved = false;
     this.departureHard = false;
     this.clock = 0;
     this.toastTimer = null;
@@ -85,7 +88,18 @@ export class UI {
       }
     });
     document.addEventListener('keydown', event => {
-      const group=event.target.closest?.('.camp-roster,.camp-nav');
+      const group=event.target.closest?.('.camp-roster');
+      if(event.code==='Escape' && ['weapons','visitor'].includes(this.screen)){
+        event.preventDefault();event.stopPropagation();
+        if(game.mode==='paused')this.pause();else game.closeFind();
+        return;
+      }
+      if(event.code==='Escape' && this.screen==='winterChoice'){
+        event.preventDefault();event.stopPropagation();return;
+      }
+      if(event.code==='Escape' && this.screen==='evolution'){
+        event.preventDefault();event.stopPropagation();game.finishEvolution(false);return;
+      }
       if(group&&['ArrowLeft','ArrowRight'].includes(event.code)){
         event.preventDefault();event.stopPropagation();
         const buttons=[...group.querySelectorAll('button:not(:disabled)')];
@@ -110,7 +124,7 @@ export class UI {
         event.preventDefault();
         event.stopPropagation();
         if (this.screen === 'importPreview') this.backups();
-        else this.title(this.titlePage);
+        else this.title(this.screen==='confirmDeparture'||this.screen==='library'?'new':undefined);
       }
     });
     document.addEventListener('error', event => {
@@ -129,31 +143,30 @@ export class UI {
       this.catalogError = '';
     } catch (error) {
       this.catalogError = '完整角色目录暂未载入，可用备用旅人进入游戏。';
-      this.catalog = {characters:fallbackCharacters,weapons:[],stats:{forms:fallbackCharacters.length}};
+      this.catalog = {characters:fallbackCharacters,cards:fallbackCharacters,weapons:[],stats:{forms:fallbackCharacters.length}};
       this.game.catalog = this.catalog;
       console.warn('角色目录加载失败', error);
     }
     const previous=this.game.savedJourney();
     const preference=[this.game.settings.departure,previous].find(p=>p&&this.catalog.characters.some(c=>c.id===p.characterId));
-    this.selected=preference?.characterId||this.catalog.characters[0]?.id;
+    const previousForm=this.catalog.characters.find(c=>c.id===preference?.characterId);
+    this.selected=(initialForm(this.catalog,previousForm)||this.departureRoster()[0])?.id;
     this.departureHard=Boolean(preference?.hard);
-    const character=this.selectedCharacter();
-    this.weapon=character?compatibleWeapons(character,this.catalog.weapons).find(w=>w.id===preference?.weaponId)||null:null;
-    if (this.screen === 'title') this.title(this.titlePage);
+    if (this.screen === 'title') this.title();
   }
 
   rememberDeparture() {
     if(!this.selected||this.catalogError)return;
-    this.game.settings.departure={characterId:this.selected,weaponId:this.weapon?.id||null,hard:this.departureHard};
+    this.game.settings.departure={characterId:this.selected,hard:this.departureHard};
     this.game.save();
   }
 
   selectTraveler(id) {
     if(this.selected===id)return;
-    const character=this.catalog.characters.find(c=>c.id===id);
+    const character=this.catalog.cards?.find(c=>c.id===id);
     if(!character)return;
     this.selected=id;
-    this.weapon=compatibleWeapons(character,this.catalog.weapons).find(w=>w.id===this.weapon?.id)||null;
+    this.previewEvolved=false;
     this.rememberDeparture();
   }
 
@@ -167,7 +180,8 @@ export class UI {
     if (action === 'recital-lobby') {
       this.recitalHard=this.departureHard;this.recitalLobby();
     } else if(action==='arrange')chooseArrangement(game,button.dataset.id);
-    else if(action==='title-page')this.title(button.dataset.id);
+    else if(action==='evolve'||action==='defer-evolution')game.finishEvolution(action==='evolve');
+    else if(action==='winter-return'||action==='winter-stay')game.chooseWinter(action==='winter-return');
     else if(action==='backups')this.backups();
     else if(action==='export-save')this.downloadBackup();
     else if(action==='pick-save')$('backup-file').click();
@@ -178,18 +192,19 @@ export class UI {
       document.querySelector('.camp-roster [aria-pressed="true"]')?.focus({preventScroll:true});
     }
     else if (action === 'library') this.library();
-    else if (action === 'weapons') this.weapons();
+    else if (action === 'weapons' && game.mode==='paused' && !game.recital && !isBound(game.exploration.winter)) this.weapons();
+    else if (action === 'close-find') game.closeFind();
+    else if (action === 'back-pause') this.pause();
+    else if (action === 'preview-art' && this.screen==='library') {
+      this.previewEvolved=button.dataset.form==='evolved';this.renderCardDetail(this.selectedCharacter());
+      $('library-detail').querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
+    }
     else if (action === 'select-card') {
+      this.previewEvolved=false;
       this.selectTraveler(button.dataset.id);
       this.renderLibraryResults();
     } else if (action === 'select-weapon') {
-      this.weapon = this.catalog.weapons.find(w => w.id === button.dataset.id) || null;
-      this.rememberDeparture();
-      this.weapons();
-    } else if (action === 'default-weapon') {
-      this.weapon = null;
-      this.rememberDeparture();
-      this.weapons();
+      if(game.equipWeapon(button.dataset.id||null) && game.mode==='paused')this.weapons();
     } else if (action === 'page') {
       this.page = Math.max(0, this.page + Number(button.dataset.step));
       this.renderLibraryResults();
@@ -207,7 +222,7 @@ export class UI {
       if (!character){this.busy=false;return;}
       if(action!=='play-recital')this.rememberDeparture();
       this.loading('正在打开星光之门', `准备 ${character.name} 的原作模型与战斗装备`);
-      try { await game.start(character, hard, this.weapon,action==='play-recital'?button.dataset.id:null); } finally { this.busy = false; }
+      try { await game.start(character, hard, null,action==='play-recital'?button.dataset.id:null); } finally { this.busy = false; }
     } else if (action === 'continue') {
       if (this.busy) return;
       this.busy = true;
@@ -253,7 +268,7 @@ export class UI {
     else if (action === 'title') game.toTitle();
     else if (action === 'boon') game.chooseBoon(button.dataset.id);
     else if (action === 'help') this.help();
-    else if (action === 'back-title') this.title(this.titlePage);
+    else if (action === 'back-title') this.title(this.screen==='confirmDeparture'||this.screen==='library'?'new':undefined);
   }
 
   failure(error) {
@@ -266,64 +281,62 @@ export class UI {
   characterArt(character, className = '') {
     if (!character) return `<div class="character-art-placeholder ${className}"><span>✧</span><p>正在整理星光图鉴</p></div>`;
     if (character.cardArt) return `<img class="full-card-art ${className}" src="${esc(character.cardArt)}" alt="${esc(character.name)}原作卡牌" decoding="async">`;
-    return `<div class="portrait-art ${className}"><div class="portrait-halo">${character.portrait?`<img src="${esc(character.portrait)}" alt="${esc(character.name)}" decoding="async">`:'<span>✦</span>'}</div><b>${esc(character.characterName || character.name)}</b><span>${esc(character.className || '原作旅人')} · ${esc(character.elementName || '星光')}</span><small>战斗中使用对应原作模型</small></div>`;
+    return `<div class="character-art-placeholder ${className}"><p>原作卡面目录暂未载入</p></div>`;
   }
 
   departureRoster() {
-    const selected=this.selectedCharacter();
-    return CLASS_NAMES.map((_,classId)=>{
-      if(selected?.classId===classId)return selected;
-      return this.catalog.characters.find(c=>c.classId===classId && c.cardArt && !c.evolved)
-        ||this.catalog.characters.find(c=>c.classId===classId);
-    }).filter(Boolean);
+    const cards=this.catalog.cards||[];
+    const starters=STARTER_CARDS.map(id=>cards.find(c=>c.cardId===id)).filter(Boolean);
+    return starters.length?starters:cards.slice(0,5);
   }
 
   departureSheet(character) {
     const roster=this.departureRoster().map(c=>`<button data-action="starter" data-id="${esc(c.id)}" aria-label="${esc(c.name)}，${esc(c.className)}" aria-pressed="${this.selected===c.id}">
-      ${c.portrait?`<img src="${esc(c.portrait)}" alt="">`:'✦'}<small>${esc(c.className)}</small></button>`).join('');
-    return `<div class="camp-heading"><span>出发准备</span><button data-action="library" ${!character?'disabled':''}>全部旅人 ↗</button></div>
-      <div class="camp-roster" aria-label="按职业选择出战旅人">${roster}</div>
+      ${c.portrait?`<img src="${esc(c.portrait)}" alt="">`:'✦'}<small>${esc(c.characterName||c.name)}</small></button>`).join('');
+    return `<div class="camp-heading"><span>出发旅人</span><button data-action="library" ${!character?'disabled':''}>全部旅人 ↗</button></div>
+      <div class="camp-roster" aria-label="选择出战旅人">${roster}</div>
       <div class="camp-loadout"><button class="camp-person" data-action="library" ${!character?'disabled':''}>
         ${character?.classIcon?`<img src="${esc(character.classIcon)}" alt="">`:''}<span><strong>${esc(character?.name||'正在载入旅人')}</strong><small>${esc(character?.elementName||'')} ${esc(character?.className||'')}</small></span></button>
-        <button class="camp-weapon" data-action="weapons" ${!character?'disabled':''}><small>装备</small><b>${esc(this.weapon?.name||'初始武器')} ›</b></button></div>
-      <div class="camp-launch"><button class="camp-primary" data-action="start" ${!character?'disabled':''}>从黎明回廊出发 <b>→</b></button><label><input id="hard-mode" type="checkbox" ${this.departureHard?'checked':''}> 挑战难度</label></div>`;
+        <span class="camp-weapon"><small>出发装备</small><b>初始武器</b></span></div>
+      <div class="camp-launch"><button class="camp-primary" data-action="start" ${!character?'disabled':''}>新游戏 <b aria-hidden="true">→</b></button><label><input id="hard-mode" type="checkbox" ${this.departureHard?'checked':''}> 挑战难度</label></div>`;
   }
 
   journeySheet(saved, character) {
+    if(!saved)return `<div class="camp-resume-line"><span class="camp-empty">暂无城堡存档</span><button class="camp-continue" data-action="continue" disabled>继续游戏</button></div>`;
     const g=this.game,room=getRoom(saved.roomId);
     const weapon=this.catalog.weapons.find(w=>w.id===saved.weaponId);
     const visited=new Set(saved.exploration.visited.filter(id=>getRoom(id))).size;
     return `<div class="camp-heading"><span>上次停留</span><small>${esc(saveTime(saved))}</small></div>
-      <h2>${esc(room.name)}</h2><p class="camp-saved-party">${esc(character?.name||'角色资料暂不可用')} · ${esc(weapon?.name||(saved.weaponId?'武器资料暂不可用':'初始武器'))} · ${saved.hard?'挑战难度':'普通难度'}</p>
-      <dl class="camp-metrics"><div><dt>已探索区域</dt><dd>${visited}<small> / ${g.rooms.length}</small></dd></div><div><dt>游戏时长</dt><dd>${playTime(saved)}</dd></div><div><dt>已获祝福</dt><dd>${saved.boons.length}<small> 项</small></dd></div></dl>
-      <p class="camp-objective"><small>下一步</small> ${esc(nextObjective(saved.exploration.castleVersion?saved.exploration:{legacyRoutes:true}))}</p>
-      <button class="camp-primary" data-action="continue" ${!character?'disabled':''}>继续游戏 <b aria-hidden="true">→</b></button>`;
+      <div class="camp-resume-line"><div><h2>${esc(room.name)}</h2><p class="camp-saved-party">${esc(character?.name||'角色资料暂不可用')} · ${esc(isBound(saved.exploration.winter)?'徒手 · 雪印':weapon?.name||(saved.weaponId?'武器资料暂不可用':'初始武器'))} · ${saved.hard?'挑战难度':'普通难度'}</p></div>
+      <button class="camp-continue" data-action="continue" ${!character?'disabled':''}>继续游戏 <b aria-hidden="true">→</b></button></div>
+      <p class="camp-metrics">探索 ${visited} / ${g.rooms.length}　·　${playTime(saved)}　·　${saved.boons.length} 项祝福</p>
+      <p class="camp-objective"><small>下一步</small> ${esc(nextObjective(saved.exploration.castleVersion?saved.exploration:{legacyRoutes:true}))}</p>`;
   }
 
-  title(page) {
+  title(focusTarget) {
     this.pendingImport=null;
     const saved=this.game.savedJourney();
-    const resume=Boolean(saved)&&page!=='new';
-    this.titlePage=resume?'resume':'new';
     this.screen='title';
     $('stage').dataset.screen='title';
     $('stage').classList.remove('in-recital');
     $('hud').classList.add('hidden');
-    const character=resume?savedTraveler(this.catalog,saved.characterId):this.selectedCharacter();
-    const room=getRoom(resume?saved.roomId:'dawn-gate');
+    const base=saved&&savedTraveler(this.catalog,saved.characterId);
+    const savedCharacter=base&&isBound(saved.exploration.winter)?winterForm(base):base;
+    const character=this.selectedCharacter();
+    const room=getRoom(saved?.roomId||'dawn-gate');
     const plate=backdropSource(sceneryBackdrop(room));
     const art=character?.cardArt||character?.portrait;
     $('overlay').innerHTML=`<section class="camp-title" aria-label="星间旅人主菜单">
       <img class="camp-background" src="${esc(plate)}" alt=""><div class="camp-shade"></div>
       <div class="camp-content"><header class="camp-brand"><span>星间城堡篇</span><h1>星间旅人</h1></header>
-        <nav class="camp-nav" aria-label="主菜单">${saved?`<button data-action="title-page" data-id="resume" aria-pressed="${resume}">上次进度</button>`:''}<button data-action="title-page" data-id="new" aria-pressed="${!resume}">新游戏</button></nav>
-        <section class="camp-sheet" aria-label="${resume?'存档记录':'新旅程整备'}">${resume?this.journeySheet(saved,character):this.departureSheet(character)}</section>
+        <section class="camp-sheet camp-resume" aria-label="存档记录">${this.journeySheet(saved,savedCharacter)}</section>
+        <section class="camp-sheet camp-departure" aria-label="新旅程整备">${this.departureSheet(character)}</section>
         ${this.catalogError?`<small class="camp-error">${esc(this.catalogError)}</small>`:''}
-        <footer class="camp-footer"><button data-action="backups">存档管理</button><button data-action="recital-lobby" ${!character && !this.selectedCharacter()?'disabled':''}>番外剧场</button><button data-action="help">操作说明</button></footer></div>
-      <aside class="camp-illustration" aria-label="${esc(character?.name||'出战旅人')}">${art?`<img class="camp-card ${character.cardArt?'':'head-only'}" src="${esc(art)}" alt="${esc(character.name)}">`:''}
+        <footer class="camp-footer"><button data-action="backups">存档管理</button><button data-action="recital-lobby" ${!character?'disabled':''}>番外剧场</button><button data-action="help">操作说明</button></footer></div>
+      <aside class="camp-illustration" aria-label="${esc(character?.name||'出战旅人')}">${art?`<img class="camp-card ${character.cardArt||art===WINTER_ART?'':'head-only'}" src="${esc(art)}" alt="${esc(character.name)}">`:''}
         <div class="camp-caption"><strong>${esc(character?.characterName||character?.name||'')}</strong>${character?.title?`<span>${esc(character.title)}</span>`:''}</div></aside>
       </section>`;
-    const focus=page?`.camp-nav [data-id="${this.titlePage}"]`:'.camp-primary:not(:disabled)';
+    const focus=savedCharacter&&focusTarget!=='new'?'[data-action="continue"]':'[data-action="start"]';
     $('overlay').querySelector(focus)?.focus({preventScroll:true});
   }
 
@@ -336,7 +349,8 @@ export class UI {
   }
 
   archiveSummary(run) {
-    const character=savedTraveler(this.catalog,run.characterId);
+    const base=savedTraveler(this.catalog,run.characterId);
+    const character=base&&isBound(run.exploration.winter)?winterForm(base):base;
     const room=getRoom(run.roomId);
     return `<strong>${esc(room.name)}</strong><span>${esc(character?.name||'角色资料暂不可用')} · ${run.hard?'挑战':'普通'}难度</span>
       <span>已探索 ${new Set(run.exploration.visited.filter(id=>getRoom(id))).size} 个区域 · ${playTime(run)}</span><small>${esc(saveTime(run))}</small>`;
@@ -446,32 +460,62 @@ export class UI {
 
   library() {
     this.screen = 'library';
+    this.previewEvolved=false;
     const titles = new Map();
-    for (const character of this.catalog.characters) titles.set(String(character.titleId || character.title), character.title || '其他作品');
-    this.panel(`<div class="library-heading"><div><div class="panel-topline">星光图鉴</div><h2>选择角色</h2></div><button class="secondary" data-action="back-title">完成选择 <span>→</span></button></div><div class="library-filters"><label class="search-field"><span>⌕</span><input data-filter="query" value="${esc(this.filters.query)}" placeholder="搜索角色、作品或卡牌编号" aria-label="搜索角色、作品或卡牌编号"></label><select data-filter="title" aria-label="筛选作品"><option value="">全部作品</option>${[...titles].sort((a,b)=>a[1].localeCompare(b[1],'zh-CN')).map(([id,name])=>`<option value="${esc(id)}" ${this.filters.title===id?'selected':''}>${esc(name)}</option>`).join('')}</select><select data-filter="class" aria-label="筛选职业"><option value="">全部职业</option>${CLASS_NAMES.map((name,i)=>`<option value="${i}" ${this.filters.class===String(i)?'selected':''}>${name}</option>`).join('')}</select><select data-filter="element" aria-label="筛选属性"><option value="">全部属性</option>${ELEMENT_NAMES.map((name,i)=>`<option value="${i}" ${this.filters.element===String(i)?'selected':''}>${name}</option>`).join('')}</select><select data-filter="form" aria-label="筛选形态"><option value="">全部形态</option><option value="base" ${this.filters.form==='base'?'selected':''}>初始形态</option><option value="evolved" ${this.filters.form==='evolved'?'selected':''}>进化形态</option></select></div><div class="library-body"><div class="library-list"><div class="library-count" id="library-count"></div><div class="character-grid" id="character-grid"></div><div class="library-pagination" id="library-pagination"></div></div><aside class="library-detail" id="library-detail"></aside></div>`,true,'library-panel');
-    this.renderLibraryResults();
+    for (const character of this.catalog.cards||[]) titles.set(String(character.titleId || character.title), character.title || '其他作品');
+    this.panel(`<div class="library-heading"><div><div class="panel-topline">星光图鉴</div><h2>选择角色</h2></div><button class="secondary" data-action="back-title">完成选择 <span>→</span></button></div><div class="library-filters"><label class="search-field"><span>⌕</span><input data-filter="query" value="${esc(this.filters.query)}" placeholder="搜索角色、作品或卡牌编号" aria-label="搜索角色、作品或卡牌编号"></label><select data-filter="title" aria-label="筛选作品"><option value="">全部作品</option>${[...titles].sort((a,b)=>a[1].localeCompare(b[1],'zh-CN')).map(([id,name])=>`<option value="${esc(id)}" ${this.filters.title===id?'selected':''}>${esc(name)}</option>`).join('')}</select><select data-filter="class" aria-label="筛选职业"><option value="">全部职业</option>${CLASS_NAMES.map((name,i)=>`<option value="${i}" ${this.filters.class===String(i)?'selected':''}>${name}</option>`).join('')}</select><select data-filter="element" aria-label="筛选属性"><option value="">全部属性</option>${ELEMENT_NAMES.map((name,i)=>`<option value="${i}" ${this.filters.element===String(i)?'selected':''}>${name}</option>`).join('')}</select><select data-filter="form" aria-label="筛选可进化卡牌"><option value="">全部卡牌</option><option value="evolvable" ${this.filters.form==='evolvable'?'selected':''}>可进化</option><option value="single" ${this.filters.form==='single'?'selected':''}>单一形态</option></select></div><div class="library-body"><div class="library-list"><div class="library-count" id="library-count"></div><div class="character-grid" id="character-grid"></div><div class="library-pagination" id="library-pagination"></div></div><aside class="library-detail" id="library-detail"></aside></div>`,true,'library-panel');
+    this.renderLibraryResults(true);
   }
 
-  renderLibraryResults() {
+  renderLibraryResults(locateSelection = false) {
     if (this.screen !== 'library' || !$('character-grid')) return;
     const filters = this.filters;
     const query = filters.query.trim().toLowerCase();
-    const list = this.catalog.characters.filter(character => (!query || (character.search || character.name.toLowerCase()).includes(query)) && (!filters.title || String(character.titleId || character.title) === filters.title) && (filters.class === '' || String(character.classId) === filters.class) && (filters.element === '' || String(character.elementId) === filters.element) && (!filters.form || Boolean(character.evolved) === (filters.form === 'evolved')));
+    const cards=this.catalog.cards||[];
+    const list = cards.filter(character => (!query || (character.search || character.name.toLowerCase()).includes(query)) && (!filters.title || String(character.titleId || character.title) === filters.title) && (filters.class === '' || String(character.classId) === filters.class) && (filters.element === '' || String(character.elementId) === filters.element) && (!filters.form || Boolean(nextForm(this.catalog,character)) === (filters.form === 'evolvable')));
     const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+    if(locateSelection)this.page=Math.max(0,Math.floor(list.findIndex(c=>c.id===this.selected)/PAGE_SIZE));
     this.page = Math.min(this.page, pages - 1);
-    $('library-count').innerHTML = `<span>找到 <b>${list.length}</b> 种形态 <small>共 ${this.catalog.characters.length} 种</small></span><button class="quiet" data-action="clear-filters">清除筛选</button>`;
-    $('character-grid').innerHTML = list.slice(this.page * PAGE_SIZE, (this.page + 1) * PAGE_SIZE).map(character => `<button class="character-tile ${this.selected===character.id?'active':''}" data-action="select-card" data-id="${esc(character.id)}" style="--element:${esc(character.color || '#d7b879')}" aria-pressed="${this.selected===character.id}" title="${esc(character.name)} · ${esc(character.title)}"><span class="tile-avatar">${character.portrait?`<img src="${esc(character.portrait)}" alt="" loading="lazy" decoding="async">`:'✦'}<i>${esc(character.elementName || '星')}</i>${character.evolved?'<em>进化</em>':''}</span><b>${esc(character.characterName || character.name)}</b><small>${esc(character.className || '旅人')} · ${'★'.repeat(Math.min(5,character.rarity || 1))}</small></button>`).join('') || '<div class="empty-result"><b>暂时没有相符的旅人</b><span>试试角色名、作品名，或减少筛选条件。</span><button class="secondary" data-action="clear-filters">清除筛选</button></div>';
+    $('library-count').innerHTML = `<span>找到 <b>${list.length}</b> 张卡牌 <small>共 ${cards.length} 张</small></span><button class="quiet" data-action="clear-filters">清除筛选</button>`;
+    $('character-grid').innerHTML = list.slice(this.page * PAGE_SIZE, (this.page + 1) * PAGE_SIZE).map(character => `<button class="character-tile ${this.selected===character.id?'active':''}" data-action="select-card" data-id="${esc(character.id)}" style="--element:${esc(character.color || '#d7b879')}" aria-pressed="${this.selected===character.id}" title="${esc(character.name)} · ${esc(character.title)}"><span class="tile-avatar">${character.portrait?`<img src="${esc(character.portrait)}" alt="" loading="lazy" decoding="async">`:'✦'}<i>${esc(character.elementName || '星')}</i></span><b>${esc(character.characterName || character.name)}</b><small>${esc(character.className || '旅人')} · ${'★'.repeat(Math.min(5,character.rarity || 1))}</small></button>`).join('') || '<div class="empty-result"><b>暂时没有相符的旅人</b><span>试试角色名、作品名，或减少筛选条件。</span><button class="secondary" data-action="clear-filters">清除筛选</button></div>';
     $('library-pagination').innerHTML = `<button class="secondary" data-action="page" data-step="-1" ${this.page===0?'disabled':''}>← 上一页</button><span>${this.page + 1} / ${pages}</span><button class="secondary" data-action="page" data-step="1" ${this.page>=pages-1?'disabled':''}>下一页 →</button>`;
-    const character = this.selectedCharacter();
-    $('library-detail').innerHTML = character ? `<div class="detail-card-art">${this.characterArt(character)}</div><div class="detail-meta"><span class="detail-element" style="--element:${esc(character.color || '#d7b879')}">${esc(character.elementName || '星')} · ${esc(character.className || '旅人')}</span><h3>${esc(character.name)}</h3><p class="detail-title">${esc(character.title || '原作旅人')}</p><p>${esc(character.desc || '使用对应原作模型踏上旅程。')}</p><div class="detail-stats"><span><b>${character.hp || 100}</b>生命</span><span><b>${Math.round((character.damage || 1)*100)}%</b>力量</span><span><b>${character.speed || 330}</b>速度</span></div><button class="primary" data-action="back-title">确认选择 <span>→</span></button></div>` : '';
+    const visible=list.slice(this.page * PAGE_SIZE,(this.page + 1) * PAGE_SIZE);
+    const character=visible.find(c=>c.id===this.selected);
+    if(!character){
+      this.previewEvolved=false;
+      $('library-detail').textContent=list.length?'点选一张卡牌查看卡面。':'';
+      return;
+    }
+    this.renderCardDetail(character);
   }
 
-  weapons() {
+  renderCardDetail(character) {
+    const evolved=nextForm(this.catalog,character);
+    const art=this.previewEvolved && evolved ? evolved : character;
+    const switcher=evolved?`<div class="art-switch" role="group" aria-label="预览卡面"><button data-action="preview-art" data-form="base" aria-pressed="${!this.previewEvolved}">初始卡面</button><button data-action="preview-art" data-form="evolved" aria-pressed="${this.previewEvolved}">进化卡面</button></div>`:'';
+    $('library-detail').innerHTML = character ? `<div class="detail-card-art">${this.characterArt(art)}</div><div class="detail-meta">${switcher}<span class="detail-element" style="--element:${esc(character.color || '#d7b879')}">${esc(character.elementName || '星')} · ${esc(character.className || '旅人')}</span><h3>${esc(character.name)}</h3><p class="detail-title">${esc(character.title || '原作旅人')} · ${character.rarity||'—'}星 · 卡号 ${esc(art.cardId||'—')}</p>${nextForm(this.catalog,character)?`<p>城堡进化 · 获得 ${EVOLUTION_BOONS} 项祝福后，在归航灯旁休息。</p>`:''}<p>${esc(character.desc || '使用对应原作模型踏上旅程。')}</p><div class="detail-stats"><span><b>${character.hp || 100}</b>生命</span><span><b>${Math.round((character.damage || 1)*100)}%</b>力量</span><span><b>${character.speed || 330}</b>速度</span></div><button class="primary" data-action="back-title">确认选择 <span>→</span></button></div>` : '';
+  }
+
+  winterChoice(card) {
+    this.screen='winterChoice';
+    this.panel(`<div class="winter-fireside"><img src="${WINTER_FIRESIDE_ART}" alt=""><div><h2 tabindex="-1">炉边，雪停了</h2><p>雪印安静下来。余下的旅程，你想以谁的身份走完？</p></div><div class="winter-paths"><button data-action="winter-return">换回${esc(card.name)}</button><button data-action="winter-stay">继续使用暗黒冬将軍</button></div></div>`,false,'camp-confirm-panel');
+    document.querySelector('.winter-fireside h2').focus();
+  }
+
+  visitor(guest) {
+    this.screen='visitor';
+    this.panel(`<div class="visitor-note"><img src="${esc(visitorArt(guest))}" alt="${esc(guest.name)}"><div><h2>${esc(guest.name)}</h2><p>${esc(guest.line)}</p><small>旅途纪念 · ${esc(guest.keepsake)}</small><button class="primary" data-action="close-find">收起手记</button></div></div>`,false,'camp-confirm-panel');
+    document.querySelector('[data-action="close-find"]').focus();
+  }
+
+  weapons(choices) {
     this.screen = 'weapons';
-    const character = this.selectedCharacter();
-    if (!character) return this.title();
-    const list = compatibleWeapons(character, this.catalog.weapons);
-    this.panel(`<div class="library-heading"><div><div class="panel-topline">旅人的武装</div><h2>选择武器</h2><p class="panel-sub">${esc(character.name)} · ${esc(character.className || '旅人')} · ${list.length} 种适配武器</p></div><button class="secondary" data-action="back-title">完成装备 <span>→</span></button></div><div class="weapon-grid"><button class="weapon-card ${!this.weapon?'active':''}" data-action="default-weapon"><span class="weapon-default">✦</span><div><small>原作配置</small><h3>默认武装</h3><p>保留角色原作的默认战斗装备。</p></div><i>${!this.weapon?'已装备':'选择'}</i></button>${list.map(weapon=>`<button class="weapon-card ${this.weapon?.id===weapon.id?'active':''}" data-action="select-weapon" data-id="${esc(weapon.id)}"><img src="${esc(weapon.icon)}" alt="${esc(weapon.name)}" loading="lazy" decoding="async"><div><small>${weapon.dedicated?'角色专用':'职业通用'} · ${'★'.repeat(Math.min(5,weapon.rarity || 1))}</small><h3>${esc(weapon.name)}</h3><p>${esc(weapon.description)}</p></div><i>${this.weapon?.id===weapon.id?'已装备':'选择'}</i></button>`).join('')}</div><p class="panel-footnote">仅显示当前职业可用的通用武器与这张卡牌的专属武器。选择后，外观与攻击加成一同生效。</p>`,true,'weapon-panel');
+    const g=this.game;
+    const claiming=g.mode==='armory';
+    const list=choices||g.catalog.weapons.filter(w=>g.exploration.gearIds?.includes(w.id));
+    const option=(weapon)=>`<button class="weapon-card" data-action="select-weapon" data-id="${esc(weapon?.id||'')}" ${!claiming&&(weapon?.id||null)===(g.weapon?.id||null)?'disabled':''}>${weapon?`<img src="${esc(weapon.icon)}" alt="">`:''}<div><h3>${esc(weapon?.name||'初始武器')}</h3><p>${esc(weapon?.description||'角色出发时携带的武器')}</p></div><i>${claiming?'领取':(weapon?.id||null)===(g.weapon?.id||null)?'已装备':'换装'}</i></button>`;
+    this.panel(`<div class="library-heading"><div><h2>${claiming?'挑选一件武器':'随身武器'}</h2><p class="panel-sub">${claiming?'每个武器箱可领取一件，领取后立即装备。':'从本次探索获得的武器中换装。'}</p></div><button class="secondary" data-action="${claiming?'close-find':'back-pause'}">${claiming?'稍后再来':'返回暂停'}</button></div><div class="weapon-grid">${claiming?'':option(null)}${list.map(option).join('')}</div>`,true,'weapon-panel');
+    document.querySelector('.weapon-card:not(:disabled),.weapon-panel button')?.focus({preventScroll:true});
   }
 
   loading(title = '正在准备旅程', detail = '装载原作模型与场景') {
@@ -506,12 +550,25 @@ export class UI {
     this.screen = 'pause';
     const settings = this.game.settings || {};
     const room = this.game.currentRoom;
-    this.panel(`<div class="pause-heading"><small>已暂停</small><h2>${esc(room.name)}</h2></div>
-      <div class="pause-actions"><button data-action="resume">继续冒险 <span>→</span></button><button data-action="title">返回标题</button><button data-action="restart">重新开始</button></div>
+    const g=this.game,form=g.player?.character;
+    const evolutionNote=isBound(g.exploration.winter)?(g.exploration.winter==='stayed'?'雪印与你同在。':'沉炉长阶有一道与你相同的身影。'):g.recital?'':form?.evolved?'已进化':nextForm(this.catalog,form)?`进化所需祝福 ${Math.min(g.boons.length,EVOLUTION_BOONS)}/${EVOLUTION_BOONS} · 在归航灯旁休息`:'';
+    this.panel(`<div class="pause-heading"><small>已暂停</small><h2>${esc(room.name)}</h2>${evolutionNote?`<p>${evolutionNote}</p>`:''}</div>
+      <div class="pause-actions"><button data-action="resume">继续冒险 <span>→</span></button>${!g.recital&&!isBound(g.exploration.winter)?'<button data-action="weapons">随身武器</button>':''}<button data-action="title">返回标题</button><button data-action="restart">重新开始</button></div>
+      ${Object.entries(VISITORS).some(([id])=>g.exploration.rooms[id]?.metVisitor)?`<details class="pause-guide"><summary>旅途纪念</summary><p>${Object.entries(VISITORS).filter(([id])=>g.exploration.rooms[id]?.metVisitor).map(([,guest])=>esc(guest.name+' · '+guest.keepsake)).join(' ／ ')}</p></details>`:''}
       <details class="pause-guide"><summary>查看招式与操作</summary>${controls(this.game.player?.character||this.selectedCharacter())}${this.game.recital?'<p>乐句蓄满后按 R 或点击乐句按钮演奏。</p>':''}</details>
       <label class="settings-row"><span>音量</span><input id="volume" aria-label="声音音量" type="range" min="0" max="1" step="0.05" value="${settings.volume ?? .45}"></label>
       <label class="settings-row"><span>减弱震动与动态效果</span><input id="reduce-motion" type="checkbox" ${settings.reducedMotion?'checked':''}></label>`,false,'field-pause');
     document.querySelector('.field-pause [data-action="resume"]')?.focus({preventScroll:true});
+  }
+
+  evolution(base,evolved) {
+    this.screen='evolution';
+    const portrait=(form,caption)=>`<figure><img src="${esc(form.cardArt||form.portrait)}" alt="${esc(form.name)}"><figcaption>${caption}</figcaption></figure>`;
+    this.panel(`<div class="departure-confirm"><small>归航灯</small><h2>${esc(base.characterName)}的进化</h2>
+      <div class="evolution-pair">${portrait(base,'初始形态')}<span aria-hidden="true">→</span>${portrait(evolved,'进化形态')}</div>
+      <p>本次旅程的生命上限增加 ${EVOLUTION_HP} 点，已获得的祝福全部保留。</p>
+      <div class="panel-actions"><button class="primary" data-action="evolve">确认进化</button><button class="secondary" data-action="defer-evolution">稍后再说</button></div></div>`,false,'camp-confirm-panel');
+    document.querySelector('[data-action="evolve"]').focus({preventScroll:true});
   }
 
   reward(choices) {

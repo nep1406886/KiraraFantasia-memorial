@@ -1,3 +1,4 @@
+import {WINTER_ID,WINTER_ROOM,isBound,eligibleForWinter} from './winter.js';
 import {getRoom} from './world.js';
 import {BOONS,CHARACTERS,canEquip} from './data.js';
 import {ENEMY_TYPES, BOSS_TYPES} from './enemy-data.js';
@@ -33,7 +34,7 @@ function validEnemy(enemy) {
   if (!object(enemy) || !text(enemy.kind) || !text(enemy.spawnKey)) return false;
   const fields = ['spawnKey','kind','boss','x','y','baseY','hp','maxHp'];
   return Object.keys(enemy).every(key => fields.includes(key)) && (enemy.boss === undefined || bool(enemy.boss))
-    && Object.hasOwn(enemy.boss ? BOSS_TYPES : ENEMY_TYPES, enemy.kind)
+    && (Object.hasOwn(enemy.boss ? BOSS_TYPES : ENEMY_TYPES, enemy.kind) || (enemy.boss===true && enemy.kind===WINTER_ID))
     && [enemy.x,enemy.y,enemy.hp,enemy.maxHp].every(numeric) && enemy.hp > 0 && enemy.maxHp >= enemy.hp
     && (enemy.baseY === undefined || numeric(enemy.baseY));
 }
@@ -46,6 +47,12 @@ function validateJourney(saved, catalog) {
   requireField(bool(saved.hard) && Number.isInteger(saved.seed));
   requireField(saved.savedAt == null || (numeric(saved.savedAt) && finite(new Date(saved.savedAt).getTime())));
   const player = saved.player, progress = saved.exploration;
+  if(progress.winter!==undefined){
+    requireField(eligibleForWinter(character) && (isBound(progress.winter) || progress.winter==='returned'));
+    if(isBound(progress.winter))requireField(!saved.weaponId && !character.evolved);
+    if(progress.winter!=='bound')requireField(progress.rooms[WINTER_ROOM]?.defeated?.includes('boss') && progress.rooms[WINTER_ROOM].cleared);
+  }
+  requireField(progress.gearIds===undefined || list(progress.gearIds,id=>text(id) && canEquip(character,catalog.weapons.find(w=>w.id===id)),256));
   requireField([player.x,player.y,player.hp].every(numeric) && player.hp > 0);
   requireField([player.energy,player.shield].every(n => n === undefined || numeric(n)));
   requireField(player.footing == null || (Number.isInteger(player.footing.index) && numeric(player.footing.offset)));
@@ -60,8 +67,8 @@ function validateJourney(saved, catalog) {
     requireField(state.defeated === undefined || list(state.defeated,text,512));
     requireField(state.relics === undefined || list(state.relics,bool,512));
     requireField(state.survey === undefined || list(state.survey, cell => text(cell) && /^\d+,\d+$/.test(cell),2048));
-    requireField(state.enemies === undefined || list(state.enemies,validEnemy,512));
-    for (const field of ['cleared','rewardClaimed','treasureClaimed']) requireField(state[field] === undefined || bool(state[field]));
+    requireField(state.enemies === undefined || list(state.enemies,e=>validEnemy(e) && (e.kind!==WINTER_ID || (id===WINTER_ROOM && progress.winter==='bound')),512));
+    for (const field of ['cleared','rewardClaimed','treasureClaimed','gearClaimed','metVisitor']) requireField(state[field] === undefined || bool(state[field]));
   }
   return saved;
 }
@@ -97,4 +104,23 @@ export function installBackup(storage, backup, previous) {
   write(RUN_KEY,run);
   try { write(CHECKPOINT_KEY,checkpoint); }
   catch (error) { write(RUN_KEY,previous[0]); throw error; }
+}
+
+// Carry the mirror decision across death without moving the last lamp or its loot.
+export function saveWinterDecision(storage, seed, characterId, decision) {
+  const previous = readSlots(storage);
+  const [run, checkpoint] = previous.map(value => JSON.parse(value));
+  requireField(run?.seed === seed && run.characterId === characterId && run.exploration.winter === 'victory');
+  run.exploration.winter = decision;
+  if (checkpoint) {
+    requireField(checkpoint.seed === seed && checkpoint.characterId === characterId);
+    const progress = checkpoint.exploration;
+    progress.winter = decision;
+    const room = progress.rooms[WINTER_ROOM] ||= {};
+    room.cleared = true;
+    room.defeated = [...new Set([...(room.defeated || []), 'boss'])];
+    room.enemies = [];
+    if (!progress.visited.includes(WINTER_ROOM)) progress.visited.push(WINTER_ROOM);
+  }
+  installBackup(storage, {run, checkpoint}, previous);
 }

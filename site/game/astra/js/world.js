@@ -269,7 +269,7 @@ export function nextObjective(exploration){
 }
 
 export function createExploration() {
-  return { castleVersion:1, chamberEdition:2, visited: [], rooms: {}, flags: {}, lamps:[], checkpoint: START_ROOM };
+  return { castleVersion:1, chamberEdition:2, visited: [], rooms: {}, flags: {}, lamps:[], gearIds:[], checkpoint: START_ROOM };
 }
 
 export function migrateExploration(exploration){

@@ -16,7 +16,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     report = {'checks': [], 'errors': [], 'http_failures': []}
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(headless=True, args=['--enable-unsafe-swiftshader'])
+        browser = pw.chromium.launch(channel=os.environ.get('ASTRA_BROWSER'),headless=True, args=['--enable-unsafe-swiftshader'])
         page = browser.new_page(viewport={'width': 1440, 'height': 900})
         page.set_default_timeout(60000)
         page.on('pageerror', lambda error: report['errors'].append(str(error)))
@@ -57,7 +57,7 @@ def main():
                     route.continue_()
 
             page.route('**/wpn_1000/model.glb.gz*', fail_first_weapon)
-            run("await g.start(ui.catalog.characters.find(c=>c.classId===0&&c.evolved));g.mode='paused';ui.hideOverlay();")
+            run("await g.start(ui.catalog.characters.find(c=>c.classId===0&&c.evolved),false,null,null,{restoring:true});g.mode='paused';ui.hideOverlay();")
             wait_models()
             check('角色模型首次下载中断后自动恢复', transfer['calls'] == 2 and run('return g.stage.has(g.player)&&!g.stage.status.error'), transfer)
             check('默认武器下载失败不会悄悄留下空手角色', weapon_transfer['calls'] == 2 and run('return g.stage.playerRecord.actor.weaponParts.length>0'), weapon_transfer)
@@ -163,7 +163,7 @@ def main():
                     const character=ui.catalog.characters.find(c=>c.classId===CLASS&&c.evolved);
                     const {compatibleWeapons}=await import('./js/catalog.js');
                     const weapon=compatibleWeapons(character,ui.catalog.weapons).find(w=>w.dedicated);
-                    await g.start(character,false,weapon);g.mode='paused';g.enemies=[];g.effects=[];g.threats=[];g.projectiles=[];
+                    await g.start(character,false,weapon,null,{restoring:true});g.mode='paused';g.enemies=[];g.effects=[];g.threats=[];g.projectiles=[];
                     g.camera=0;g.cameraY=0;g.player.x=720;g.player.y=650;ui.hideOverlay();r.render(0);
                     const rec=g.stage.playerRecord;
                     const c=document.createElement('canvas');c.width=1440;c.height=810;const ctx=c.getContext('2d');

@@ -1,5 +1,8 @@
 import {clamp,seeded} from './math.js';
+import {drawWinterActor,drawCharge,drawSnowEffect,drawSnowShot} from './charge-art.js';
+import {WINTER_ID,isBound} from './winter.js';
 import {Scenery} from './scenery.js';
+import {VISITORS,visitorArt,ARMORIES} from './field-finds.js';
 import {drawRecitalEffect} from './recital-art.js';
 import {doorStatus,getRoom} from './world.js';
 import {drawEffect,drawThreat,drawProjectile,drawCutin,drawCombatFields} from './vfx.js';
@@ -64,7 +67,10 @@ export class Renderer {
     // a synchronous full-frame GPU readback, especially costly in dense battles.
     const worldTransform=c.getTransform();c.restore();c=this.overlayContext;this.ctx=c;
     c.setTransform(this.dpr,0,0,this.dpr,0,0);c.globalAlpha=1;c.save();c.setTransform(worldTransform);
-    for(const s of g.projectiles)if(!s.nativeReady||!this.nativeAvailable)drawProjectile(this,s);
+    for(const shot of g.projectiles){
+      if(shot.visual==='snowflake')drawSnowShot(this,shot);
+      else if(!shot.nativeReady||!this.nativeAvailable)drawProjectile(this,shot);
+    }
     for(const fx of g.effects)if(!['danger','warning','spawn','afterimage'].includes(fx.type))this.fx(fx);
     drawClassState(this);
     for(const p of g.particles){c.globalAlpha=Math.min(1,p.life/.2);this.star(p.x,p.y,p.size,p.color,p.life*4);}c.globalAlpha=1;
@@ -108,6 +114,16 @@ export class Renderer {
     if(r.seal)badge(r.seal,'#f2cc92','seal');
     if(r.switch)badge(r.switch,g.exploration.flags[r.switch.flag]?'#98dbc4':'#f3cf85','switch');
     if(r.treasure&&!state?.treasureClaimed)badge(r.treasure,'#dfb7ed','treasure');
+    if(!isBound(g.exploration.winter)&&ARMORIES[r.id]&&!state?.gearClaimed)badge({x:ARMORIES[r.id],y:r.ground},'#dfb66e','treasure');
+    const guest=VISITORS[r.id];
+    if(guest && state?.cleared){
+      const image=this.load(visitorArt(guest));
+      if(image.naturalWidth){
+        const h=155,w=h*image.naturalWidth/image.naturalHeight;
+        this.ellipse(guest.x,r.ground-2,27,5,'#142b315c');
+        c.drawImage(image,guest.x-w/2,r.ground-h,w,h);
+      }
+    }
     if(r===g.currentRoom&&r.reward!==false&&g.roomClear&&!state.rewardClaimed&&r.boss!=='eclipse')badge(g.altar(),'#ffe2a3','seal');
   }
   objects(){
@@ -136,7 +152,7 @@ export class Renderer {
     this.ellipse(a.x,a.y+3,player?31:a.boss?95:29,player?7:a.boss?15:6,'#172f3430');
     c.save();if(player&&a.invuln>0&&Math.floor(g.clock*22)%2)c.globalAlpha=.65;
     if(a.flash>0){c.shadowColor='#fff4ca';c.shadowBlur=20;}
-    const key=player?a.character.id:a.kind;let ok=g.stage?.has(a)||false;if(!ok&&!a.modelId&&!a.character?.resourceId)ok=this.sprite(key,a.anim,a.animTime,a.x,a.y+bob,h,a.facing);
+    const key=player?a.character.id:a.kind;let ok=key===WINTER_ID?drawWinterActor(this,a,h):g.stage?.has(a)||false;if(!ok&&!a.modelId&&!a.character?.resourceId)ok=this.sprite(key,a.anim,a.animTime,a.x,a.y+bob,h,a.facing);
     if(!ok&&player){const im=this.load(a.character.portrait);if(im.complete&&im.naturalWidth){c.save();c.translate(a.x,a.y);c.scale(a.facing,1);const iw=h*im.naturalWidth/im.naturalHeight;c.drawImage(im,-iw/2,-h,iw,h);c.restore();}}
     if(!ok&&!player){c.globalAlpha=.55;this.ellipse(a.x,a.y-h*.4,h*.3,h*.4,a.color);this.star(a.x,a.y-h*.6,20,'#fff1c7',g.clock);c.globalAlpha=1;}
     c.restore();
@@ -146,12 +162,12 @@ export class Renderer {
     }
     if(!player){if(!a.boss&&a.hp<a.maxHp){this.round(a.x-25,a.y-h-12,50,4,2,'#293e3b60');this.round(a.x-25,a.y-h-12,50*clamp(a.hp/a.maxHp,0,1),4,2,a.color);}if(a.state==='windup'){this.text(a.committed?'◇':'!',a.x,a.y-h-23,26,a.committed?'#cf8b43':'#db7199');}if(a.broken>0){for(let k=0;k<3;k++)this.star(a.x+Math.cos(g.clock*3+k*TAU/3)*50,a.y-h-5+Math.sin(g.clock*3+k*TAU/3)*8,6,'#ffe8a5',g.clock);}}
     else{
-      if(a.charging&&a.character.classId!==3){c.save();c.globalCompositeOperation='lighter';c.strokeStyle=a.charge>=1?'#fcf1b4':'#a3eadc';c.lineWidth=3;c.beginPath();c.arc(a.x+a.facing*40,a.y-62,15+a.charge*25,-Math.PI/2,-Math.PI/2+TAU*a.charge);c.stroke();this.star(a.x+a.facing*40,a.y-62,9+a.charge*9,'#d5ffe7',-g.clock*3);c.restore();}
+      if(a.charging)drawCharge(this,a);
       if(a.shield>0){c.strokeStyle='#b9edda88';c.lineWidth=2;c.beginPath();c.ellipse(a.x,a.y-60,48,71,0,0,TAU);c.stroke();}
       if(g.mods.orbit){const orb=g.orbitPose();this.star(orb.x,orb.y,15,'#ffe49e',g.clock*2);}
     }
   }
-  fx(f){if(drawRecitalEffect(this,f)||drawClassEffect(this,f))return;if(f.nativeReady&&this.nativeAvailable)return;if(drawEffect(this,f))return;const c=this.ctx,g=this.g,p=1-f.life/f.maxLife,alpha=Math.min(1,f.life/.13);c.save();c.globalAlpha=alpha;
+  fx(f){if(drawSnowEffect(this,f)||drawRecitalEffect(this,f)||drawClassEffect(this,f))return;if(f.nativeReady&&this.nativeAvailable)return;if(drawEffect(this,f))return;const c=this.ctx,g=this.g,p=1-f.life/f.maxLife,alpha=Math.min(1,f.life/.13);c.save();c.globalAlpha=alpha;
     if(f.type==='thrust'){c.translate(f.x,f.y);c.scale(f.dir||1,1);if(f.variant===3)c.rotate(-.55);c.fillStyle=f.color;c.beginPath();c.moveTo(-f.r,0);c.lineTo(f.r*.45,-12*(1-p));c.lineTo(f.r,0);c.lineTo(f.r*.45,12*(1-p));c.closePath();c.fill();c.restore();return;}
     if(f.type==='spellTarget'){c.strokeStyle=f.color;c.lineWidth=2;c.setLineDash([4,7]);c.beginPath();c.arc(f.x,f.y,f.r*(.8+p*.2),0,TAU);c.stroke();c.restore();return;}
     if(f.type==='afterimage'){if(!this.sprite(f.key,'run',g.clock,f.x,f.y,133,f.facing,.18*(1-p))){c.globalAlpha=.23*(1-p);c.strokeStyle='#d9c5ff';c.lineWidth=5;c.beginPath();c.ellipse(f.x,f.y-68,22,65,-(f.facing||1)*.25,0,TAU);c.stroke();this.star(f.x,f.y-75,18,'#f9e4ff',g.clock);}c.restore();return;}

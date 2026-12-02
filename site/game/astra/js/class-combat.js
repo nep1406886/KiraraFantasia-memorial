@@ -3,6 +3,8 @@ import {jobState,frontTarget,REAGENTS,plantStar} from './class-state.js';
 
 // Input and save ownership stay in Game. These kits produce the same tagged
 // attacks, projectiles and temporary fields consumed by its fixed-step loop.
+import {WINTER_KIT,WINTER_ID} from './winter.js';
+
 export const CLASS_KITS = [
   {name:'战士',primary:'流樱连刃',skill:'踏风 · 拔刀',ultimate:'千瓣终舞',cooldown:[.8,2.2],chargeTime:.6,touch:'拔刀',
     desc:'终段、挑空或闪身追击命中积累剑势（最多 3 层，7 秒）。轻放 K 踏步拔刀，1.2 秒内接 J 收刀追斩；蓄满 K 消耗全部剑势，沿前方连续斩击后放出剑气。Q 终舞后补满剑势。'},
@@ -15,7 +17,7 @@ export const CLASS_KITS = [
   {name:'炼金术士',primary:'三色药序',skill:'催化 · 连成',ultimate:'万象开花',cooldown:[1.5,3.4],chargeTime:.8,touch:'催化',
     desc:'J 依次投焰露、霜露、花露，命中附着 7 秒。K 催化药剂：焰霜爆裂、焰花蔓延、霜花禁锢，三色触发万象盛放，并连锁附近已附着敌人（最多 4 名）。蓄满留下反应区；Q 三段炼成并铺设三色药剂。'},
 ];
-export function classKit(character) { return CLASS_KITS[character?.classId] || CLASS_KITS[0]; }
+export function classKit(character) { if(character?.id===WINTER_ID)return WINTER_KIT;return CLASS_KITS[character?.classId] || CLASS_KITS[0]; }
 export function gainShield(p, amount, cap=60) { p.shield=Math.max(p.shield,Math.min(cap,p.shield+amount)); }
 export function chargeRate(g) { return (1+(g.mods.chargeSpeed||0)+(g.weapon?.profile?.charge||0))/classKit(g.player.character).chargeTime; }
 const haste = g => 1+(g.mods.haste||0)+(g.weapon?.profile?.haste||0);
@@ -34,7 +36,7 @@ function shot(g, config) {
 function cast(g, kind='cast', radius=40) { const p=g.player;g.effect(kind,p.x+p.facing*38,p.y-62,radius,tint(g),.28,{dir:p.facing}); }
 
 // Commit a ballistic landing point at release; moving enemies can still evade it.
-function flaskAim(g, offset=0) {
+export function flaskAim(g, offset=0) {
   const p=g.player,x=p.x+p.facing*42,y=p.y-62,gravity=780,time=.6;
   const target=g.enemies.filter(e=>e.hp>0&&!e.submerged&&(e.x-x)*p.facing>0&&Math.abs(e.x-x)<620&&Math.abs(e.y-p.y)<360)
     .sort((a,b)=>Math.abs(a.x-x)-Math.abs(b.x-x))[0];

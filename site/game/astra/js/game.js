@@ -5,8 +5,11 @@ import {ENEMY_TYPES,BOSS_TYPES} from './enemy-data.js';
 import {updateEnemy,updateBoss,mitigateEnemyHit,applyEnemyImpact} from './enemy-ai.js';
 import {WORLD_ROOMS,START_ROOM,getRoom,createExploration,enterRoomState,doorStatus,unlockBoss,migrateExploration} from './world.js';
 import {surveyRoom} from './atlas.js';
+import {WINTER_ROOM,WINTER_ID,WINTER_BOSS,departureWinter,isBound,winterForm,winterPrimary,winterSkill,winterUltimate,stepWinterBoss} from './winter.js';
+import {VISITORS,ARMORIES,weaponFinds} from './field-finds.js';
+import {initialForm,nextForm,EVOLUTION_BOONS} from './card-progression.js';
 import {migrateChambers} from './room-craft.js';
-import {RUN_KEY,CHECKPOINT_KEY,isJourney,savedTraveler} from './journey-backup.js';
+import {RUN_KEY,CHECKPOINT_KEY,isJourney,savedTraveler,saveWinterDecision} from './journey-backup.js';
 import {clamp,lerp,seeded,damageValue,landOnPlatforms,distance,saveFooting,resumePosition} from './math.js';
 import {primaryAttack,classSkill,classUltimate,resolveAttack,burstFlask,stepFields,guardEffect,stepGuard,gainShield,chargeRate} from './class-combat.js';
 import {relicValue, hazardPhase, applyUpdraft} from './encounters.js';
@@ -15,7 +18,8 @@ import {resetClassState,stepClassState,onClassHit,onGuard} from './class-state.j
 const MARK_COLORS={blade:'#ffbd79',star:'#83dcd6',flow:'#e8a8b8'};
 const SAVE_KEY='asterism.v1';
 export class Game {
-  constructor(input,sound){
+  constructor(input,sound,rollForGuest=Math.random){
+    this.rollForGuest=rollForGuest;
     this.input=input;this.sound=sound;this.mode='title';this.player=null;this.rooms=WORLD_ROOMS;this.roomIndex=0;this.currentRoom=getRoom(START_ROOM);this.enemies=[];this.threats=[];this.projectiles=[];this.effects=[];this.particles=[];this.floaters=[];this.pickups=[];this.boons=[];this.mods={};this.camera=0;this.cameraY=0;this.clock=0;this.shake=0;this.hitstop=0;this.flash=0;this.best={score:0,wins:0};this.settings={volume:.45,reducedMotion:false};this.exploration=createExploration();this.startGeneration=0;
     try{const s=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(s){this.best={...this.best,...s.best};this.settings={...this.settings,...s.settings};}}catch{}
     this.sound.setVolume(this.settings.volume);this.stats={kills:0,damage:0,maxCombo:0,time:0,score:0};this.seed=0;this.uid=0;
@@ -26,10 +30,14 @@ export class Game {
   synergy(id){return activeSynergies(this.boons).some(s=>s.id===id);}
   orbitPose(){const wide=this.synergy('crimson-tide'),speed=wide?4.5:3;return {x:this.player.x+Math.cos(this.clock*speed)*(wide?112:80),y:this.player.y-60+Math.sin(this.clock*speed)*(wide?60:45)};}
   energyGain(base){return base*(1+(this.mods.energyGain||0)+(this.weapon?.profile?.energy||0));}
-  async start(characterId='kirara',hard=false,weapon=null,part=null,{restoring=false}={}){
+  async start(characterId='kirara',hard=false,weapon=null,part=null,{restoring=false,winterState}={}){
     const generation=++this.startGeneration;
-    const c=typeof characterId==='object'?characterId:(this.catalog?.characters||CHARACTERS).find(x=>x.id===characterId)||CHARACTERS[0];
-    if(!canEquip(c,weapon))weapon=null;
+    const requested=typeof characterId==='object'?characterId:(this.catalog?.characters||CHARACTERS).find(x=>x.id===characterId)||CHARACTERS[0];
+    const card=restoring?requested:initialForm(this.catalog,requested);
+    if(!card)return false;
+    const winter=restoring?winterState:departureWinter(card,part,this.rollForGuest);
+    const c=isBound(winter)?winterForm(card):card;
+    if(!restoring || !canEquip(c,weapon))weapon=null;
     this.sound.unlock();this.input.clear();
     if(this.stage&&c.resourceId){
       this.mode='loading';this.ui.loading?.('正在准备旅人和武器模型');
@@ -38,13 +46,15 @@ export class Game {
       if(!ready)this.ui.toast('模型载入失败，使用角色图像继续','可返回图鉴重新选择，或检查浏览器图形加速');
     }
     this.recital=part?createRecital(part):null;
-    this.hard=hard;this.seed=Date.now()>>>0;this.random=seeded(this.seed);this.characterId=c.id;this.weapon=weapon;
+    this.hard=hard;this.seed=Date.now()>>>0;this.random=seeded(this.seed);this.characterId=card.id;this.weapon=weapon;
     this.player={id:0,kind:'player',x:170,y:650,vx:0,vy:0,facing:1,hp:c.hp,maxHp:c.hp,character:c,energy:0,shield:0,combo:0,comboTimer:0,chain:0,chainTimer:0,attackCd:0,dashCd:0,skillCd:0,dashTime:0,invuln:0,charge:0,charging:false,jumps:0,grounded:true,coyote:.1,jumpBuffer:0,marks:{blade:0,star:0,flow:0},anim:'idle',animTime:0,attackTime:0,plunging:false,perfect:false};
     this.boons=[];this.mods={};this.stats={kills:0,damage:0,maxCombo:0,time:0,score:0};this.hitCount=0;this.risk=false;this.exploration=createExploration();this.roomIndex=0;
-    if(this.recital)enterAct(this);else if(!restoring){this.loadRoom(START_ROOM);this.saveRun(true);}
+    if(winter)this.exploration.winter=winter;
+    if(this.recital)enterAct(this);else if(!restoring){this.loadRoom(START_ROOM);this.saveRun(true);
+      if(isBound(winter))this.ui.toast('雪落在了别人的影子里','你化身为暗黒冬将軍。前往沉炉长阶，找回原旅人。');}
     return true;
   }
-  restart(){return this.start(this.characterId||'kirara',this.hard,this.weapon,this.recital?.part);}
+  restart(){return this.start(this.characterId||'kirara',this.hard,null,this.recital?.part);}
   toTitle(page){this.startGeneration++;if(this.player&&this.player.hp>0&&['playing','paused','map'].includes(this.mode))this.saveRun();this.recital=null;this.mode='title';this.input.clear();this.sound.pause(true);this.ui.title(page);}
   pause(){if(this.mode!=='playing')return;this.saveRun();this.mode='paused';this.input.clear();this.sound.pause(true);this.ui.pause();}
   resume(){if(!['paused','map'].includes(this.mode))return;this.mode='playing';this.player.bufferedPrimary=null;this.input.clear();this.sound.pause(false);this.ui.hideOverlay();}
@@ -56,7 +66,8 @@ export class Game {
     state.enemies=this.enemies.filter(e=>e.hp>0&&e.spawnKey).map(e=>({spawnKey:e.spawnKey,kind:e.kind,boss:e.boss,x:e.x,y:e.y,baseY:e.baseY,hp:e.hp,maxHp:e.maxHp}));
   }
   loadRoom(id=this.rooms[this.roomIndex]?.id||START_ROOM,arrival=null,arena=null,walk=null){
-    const template=arena||getRoom(id);if(!template)return false;
+    let template=arena||getRoom(id);if(!template)return false;
+    if(id===WINTER_ROOM && this.exploration.winter==='bound')template={...template,boss:WINTER_ID,spawns:[]};
     // Moving platforms and encounter state belong to this visit, never to shared map data.
     this.currentRoom={...template,sceneryTemplate:template,platforms:template.platforms.map(p=>({...p,baseX:p.x,baseY:p.y}))};
     this.roomIndex=this.rooms.findIndex(r=>r.id===id);const state=arena?{cleared:false,relics:[],defeated:[]}:enterRoomState(this.exploration,id);this.roomState=state;
@@ -110,7 +121,7 @@ export class Game {
     if(def.flying){e.y-=135;e.baseY=e.y;}this.enemies.push(e);this.effect('spawn',e.x,e.y-35,65,e.color,.7);return e;
   }
   spawnBoss(kind){
-    const def=kind==='lyre'?LYRE:BOSS_TYPES[kind]||BOSS_TYPES.warden,hp=def.hp*(this.hard?1.3:1);
+    const def=kind===WINTER_ID?WINTER_BOSS:kind==='lyre'?LYRE:BOSS_TYPES[kind]||BOSS_TYPES.warden,hp=def.hp*(this.hard?1.3:1);
     const e={...def,id:++this.uid,kind,boss:true,x:Math.min(this.currentRoom.width-360,1190),y:this.currentRoom.ground,vx:0,vy:0,hp,maxHp:hp,facing:-1,phase:1,stagger:0,broken:0,cd:2,state:'idle',timer:0,pattern:0,flash:0,stun:0,slow:0,burn:0,burnTick:0,anim:'idle',animTime:0,grounded:true};this.enemies.push(e);return e;
   }
   effect(type,x,y,r=100,color='#ffe7b0',life=.4,extra={}){this.effects.push({type,x,y,r,color,life,maxLife:life,...extra});}
@@ -154,7 +165,10 @@ export class Game {
       this.sound.play('recitalDownbeat',secondary ? .45 : .76);
       this.effect('tuning',e.x,e.y-(e.boss?85:42),secondary?36:55,attack.color,.24);
     }
-    if(!secondary&&!fixed)onClassHit(this,e,attack);
+    if(!secondary&&!fixed){
+      onClassHit(this,e,attack);
+      if(attack.snowSeal && !attack.sealGranted){attack.sealGranted=true;p.job.snow=Math.min(3,(p.job.snow||0)+1);}
+    }
     this.stats.damage+=amount;this.stats.score+=Math.round(amount*.5);this.text(String(amount)+(crit?'!':''),e.x+(this.random()-.5)*30,e.y-(e.boss?160:75),crit?'#ffe69e':'#fff8e6',crit);
     this.effect('hit',e.x,e.y-(e.boss?125:65),crit?68:40,MARK_COLORS[method]||'#e7f5c6',crit?.28:.18,{dir:direction,crit});this.burst(e.x,e.y-45,MARK_COLORS[method]||'#e7f5c6',crit?10:4,160);this.sound.play(crit?'crit':'hit',crit?1.1:.7,p.chain);this.impact(crit?1.5:.7);
     if(!fixed&&method!=='burn'){
@@ -174,14 +188,14 @@ export class Game {
     if(e.hp<=0&&!e.dead){e.dead=true;this.stats.kills++;this.stats.score+=e.score||100;this.burst(e.x,e.y-40,e.color,e.boss?60:22,e.boss?420:200);this.effect('death',e.x,e.y-45,e.boss?240:70,e.color,.6);this.sound.play('death');if(e.boss){this.impact(4);this.flash=.3;}p.hp=Math.min(p.maxHp,p.hp+(this.mods.healOnKill||0));for(let i=0;i<(e.boss?12:3);i++)this.pickups.push({x:e.x+(this.random()-.5)*65,y:e.y-35-this.random()*35,vx:(this.random()-.5)*180,vy:-180-this.random()*120,life:12});}
     if(e.dead&&e.spawnKey&&!this.roomState.defeated.includes(e.spawnKey))this.roomState.defeated.push(e.spawnKey);
     if(e.dead)for(const t of this.threats)if(t.sourceId===e.id&&t.delay>0)t.life=0;
-    if(e.dead&&e.boss){for(const n of this.enemies)if(n.supportBossId===e.id){n.hp=0;n.flash=.2;}if(!this.recital){const unlock=unlockBoss(this.exploration,e.kind);if(unlock.newlyUnlocked)this.ui.toast(unlock.title,unlock.description);}}
+    if(e.dead&&e.boss){for(const n of this.enemies)if(n.supportBossId===e.id){n.hp=0;n.flash=.2;}if(!this.recital){const unlock=unlockBoss(this.exploration,e.kind);if(unlock?.newlyUnlocked)this.ui.toast(unlock.title,unlock.description);}}
     return true;
   }
   areaHit(x,y,r,damage,method,dir=1,secondary=false){let hit=false;for(const e of [...this.enemies])if(e.hp>0&&Math.hypot(e.x-x,e.y-(e.boss?85:35)-y)<r+e.radius){hit=this.damageEnemy(e,damage,method,dir,secondary)||hit;}return hit;}
-  slash(kind='normal'){primaryAttack(this,kind);}
-  castSpell(){classSkill(this);}
+  slash(kind='normal'){if(this.player.character.id===WINTER_ID)winterPrimary(this,kind);else primaryAttack(this,kind);}
+  castSpell(){if(this.player.character.id===WINTER_ID)winterSkill(this);else classSkill(this);}
   breakImpact(e,damage,dir){applyEnemyImpact(this,e,damage,'blade',dir,false,true);}
-  dash(){const p=this.player;if(p.dashCd>0)return;p.dashCd=.85;p.dashTime=.22;p.dashFollow=.7;p.invuln=.25;p.perfect=false;p.dashHits=new Set();p.charging=false;p.charge=0;p.vy=0;p.attackCd=0;this.sound.play('dash');this.effect('dash',p.x,p.y-50,130,'#b5dbe9',.28,{dir:p.facing});if(this.synergy('comet-volley'))for(const dy of [-24,24])this.projectiles.push({x:p.x,y:p.y-60+dy,vx:p.facing*650,vy:0,r:12,life:1.8,damage:18*p.character.damage,method:'star',color:'#b3eee5',friendly:true,pierce:1,homing:true,hit:new Set()});}
+  dash(){const p=this.player;if(p.dashCd>0)return;p.dashCd=.85;p.dashTime=.22;p.dashFollow=.7;p.invuln=.25;p.perfect=false;p.dashHits=new Set();if(p.charging)p.spellCanceled=true;p.charging=false;p.charge=0;p.vy=0;p.attackCd=0;this.sound.play('dash');this.effect('dash',p.x,p.y-50,130,'#b5dbe9',.28,{dir:p.facing});if(this.synergy('comet-volley'))for(const dy of [-24,24])this.projectiles.push({x:p.x,y:p.y-60+dy,vx:p.facing*650,vy:0,r:12,life:1.8,damage:18*p.character.damage,method:'star',color:'#b3eee5',friendly:true,pierce:1,homing:true,hit:new Set()});}
   hurt(amount,x){const p=this.player;if(this.mode!=='playing'||p.hp<=0)return;
     if(p.dashTime>.06&&!p.perfect){p.perfect=true;p.energy=clamp(p.energy+12,0,100);p.dashCd=.15;if(this.synergy('dawn-counter'))p.counterTime=3;this.addMark('flow');this.text('完美闪身',p.x,p.y-135,'#f9c6dc',true);this.sound.play('parry');this.impact(2);this.effect('parry',p.x,p.y-50,100,'#ffd1e7',.45);if(this.mods.dodgeNova)this.areaHit(p.x,p.y-45,190,this.mods.dodgeNova,'flow',p.facing,true);return;}
     if(p.invuln>0)return;
@@ -193,9 +207,9 @@ export class Game {
       if(precise){p.guardReady=false;p.guardCounter=3;this.text('精准格挡 · J 反击 / K 冲锋',p.x,p.y-130,'#8ac8c6',true);}
     }
     p.bufferedPrimary=null;
-    const block=Math.min(p.shield,amount);p.shield-=block;p.hp-=amount-block;p.invuln=.8;p.flash=.16;p.vx=(p.x<x?-1:1)*(guarding?60:260);p.vy=guarding?0:-170;p.combo=0;p.comboTimer=0;if(!guarding){p.charging=false;p.charge=0;}this.shake=guarding?3:9;this.flash=.14;this.sound.play('hurt');this.text('-'+Math.round(amount-block),p.x,p.y-105,'#ffb0a3',true);if(p.hp<=0){p.hp=0;this.finish(false);}
+    const block=Math.min(p.shield,amount);p.shield-=block;p.hp-=amount-block;p.invuln=.8;p.flash=.16;p.vx=(p.x<x?-1:1)*(guarding?60:260);p.vy=guarding?0:-170;p.combo=0;p.comboTimer=0;if(!guarding){if(p.charging)p.spellCanceled=true;p.charging=false;p.charge=0;}this.shake=guarding?3:9;this.flash=.14;this.sound.play('hurt');this.text('-'+Math.round(amount-block),p.x,p.y-105,'#ffb0a3',true);if(p.hp<=0){p.hp=0;this.finish(false);}
   }
-  ultimate(){const p=this.player;if(p.energy<100)return;p.energy=this.mods.ultPower?20:0;p.charging=false;p.charge=0;p.guardAge=0;p.invuln=1.7;p.anim='skill';p.animTime=0;p.attackFacing=p.facing;p.attackTime=1.1;p.attackCd=1.1;p.skillCd=Math.max(p.skillCd,1.1);this.flash=.18;this.impact(3);this.cinematic={life:1.1,maxLife:1.1};this.sound.play('ultimate');this.sound.playCharacterVoice?.(p.character.resourceId);classUltimate(this);this.projectiles=this.projectiles.filter(s=>s.friendly);if(this.synergy('finale-aria')){p.dashCd=0;p.skillCd=0;const targets=this.enemies.filter(e=>e.hp>0).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x)).slice(0,3);for(let i=0;i<3;i++){const target=targets[i%Math.max(1,targets.length)],x=target?.x??p.x+p.facing*(180+i*160),y=target?.y??p.y;this.effect('pillar',x,y,65,'#ead0ff',.7);this.areaHit(x,y-80,105,35*p.character.damage,'ultimate',p.facing,true);}}}
+  ultimate(){const p=this.player;if(p.energy<100)return;p.energy=this.mods.ultPower?20:0;if(p.charging)p.spellCanceled=true;p.charging=false;p.charge=0;p.guardAge=0;p.invuln=1.7;p.anim='skill';p.animTime=0;p.attackFacing=p.facing;p.attackTime=1.1;p.attackCd=1.1;p.skillCd=Math.max(p.skillCd,1.1);this.flash=.18;this.impact(3);this.cinematic={life:1.1,maxLife:1.1};this.sound.play('ultimate');this.sound.playCharacterVoice?.(p.character.resourceId);if(p.character.id===WINTER_ID)winterUltimate(this);else classUltimate(this);this.projectiles=this.projectiles.filter(s=>s.friendly);if(this.synergy('finale-aria')){p.dashCd=0;p.skillCd=0;const targets=this.enemies.filter(e=>e.hp>0).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x)).slice(0,3);for(let i=0;i<3;i++){const target=targets[i%Math.max(1,targets.length)],x=target?.x??p.x+p.facing*(180+i*160),y=target?.y??p.y;this.effect('pillar',x,y,65,'#ead0ff',.7);this.areaHit(x,y-80,105,35*p.character.damage,'ultimate',p.facing,true);}}}
   update(dt){
     this.clock+=dt;
     if(this.input.tap('pause')){if(this.mode==='playing')this.pause();else if(this.mode==='paused'||this.mode==='map')this.resume();}
@@ -213,6 +227,7 @@ export class Game {
     this.terrainStep(dt);if(this.mode!=='playing'){this.input.end();return;}
     if(this.recital){advanceRecital(this,dt);if(this.mode!=='playing'){this.input.end();return;}}
     else if(!this.enemies.some(e=>e.hp>0)&&!this.roomClear)this.clearRoom();
+    if(this.mode!=='playing'){this.input.end();return;}
     if(this.roomClear){this.clearTimer+=dt;if(this.currentRoom.boss==='eclipse'&&this.clearTimer>2.5){this.finish(true);this.input.end();return;}}
     if(!this.crossRoad()){
       this.findInteraction();if(this.input.tap('interact'))this.interact();
@@ -241,16 +256,17 @@ export class Game {
     if(i.tap('attack'))p.bufferedPrimary={kind:primaryKind(),left:.12};
     else if(p.bufferedPrimary&&(p.bufferedPrimary.left-=dt)<=0)p.bufferedPrimary=null;
     const move=Number(i.has('right'))-Number(i.has('left'));if(move&&p.attackTime<=0)p.facing=move;
+    if(!i.has('spell')||i.tap('spell'))p.spellCanceled=false;
     if(this.recital&&i.tap('perform'))perform(this);
     if(i.tap('dash'))this.dash();if(i.tap('ultimate'))this.ultimate();
     if(p.dashTime>0){p.dashTime-=dt;p.vx=p.facing*1040;p.vy=0;this.effect('afterimage',p.x,p.y,0,'#f5b6ce',.18,{facing:p.facing,key:p.character.id});for(const e of this.enemies)if(e.hp>0&&!p.dashHits.has(e.id)&&distance(p,e)<e.radius+65){p.dashHits.add(e.id);this.damageEnemy(e,(14+(this.mods.dashDamage||0))*p.character.damage,'flow',p.facing);this.addMark('flow');}}
     else{
       p.vx=lerp(p.vx,move*p.character.speed*(p.charging?.65:1)*(p.windTime>0?1.12:1),1-Math.exp(-dt*(p.grounded?18:10)));p.vy+=1800*dt;
       if(p.jumpBuffer>0&&(p.coyote>0||p.jumps<(this.exploration.flags.wind?3:2))){p.vy=p.jumps>0?-620:-700;p.jumps++;p.grounded=false;p.coyote=0;p.jumpBuffer=0;p.plunging=false;this.sound.play('jump',.7);this.effect('ring',p.x,p.y,40,'#e7e5bd',.3);}
-      if(i.has('spell')&&p.skillCd<=0&&(p.charging||p.attackCd<=0)){
+      if(!p.spellCanceled&&(i.has('spell')||i.tap('spell'))&&p.skillCd<=0&&(p.charging||p.attackCd<=0)){
         if(!p.charging){p.guardAge=0;p.guardReady=true;}
         p.charging=true;p.guardAge+=dt;const previous=p.charge;p.charge=Math.min(1,p.charge+dt*chargeRate(this));
-        if(previous<1&&p.charge>=1){this.sound.play('chargeReady');if(p.character.classId!==3)this.effect('cast',p.x+p.facing*40,p.y-62,50,'#ddffef',.35);}
+        if(previous<1&&p.charge>=1)this.sound.play('chargeReady');
       }
       if(p.attackCd<=0&&(p.bufferedPrimary||i.has('attack'))&&p.character.classId===3&&p.guardCounter>0){p.bufferedPrimary=null;this.slash();}
       else if(p.attackCd<=0&&(p.bufferedPrimary||i.has('attack'))&&!p.charging&&!(i.has('spell')&&p.skillCd<=0)){
@@ -270,7 +286,7 @@ export class Game {
     if(e.burn>0){e.burn-=dt;e.burnTick+=dt;if(e.burnTick>=1){e.burnTick=0;this.damageEnemy(e,e.burnDamage,'burn',0,true);}}
     if(e.hp<=0)return;
     const rootX=e.x;
-    if(e.kind==='lyre')stepLyre(this,e,dt);else if(e.boss)updateBoss(this,e,dt);else updateEnemy(this,e,dt);
+    if(e.kind===WINTER_ID)stepWinterBoss(this,e,dt);else if(e.kind==='lyre')stepLyre(this,e,dt);else if(e.boss)updateBoss(this,e,dt);else updateEnemy(this,e,dt);
     if(e.root>0&&!e.boss){e.root=Math.max(0,e.root-dt);e.x=rootX;e.vx=0;}
   }
   enemyShot(e,a,speed=300){this.projectiles.push({x:e.x,y:e.y-50,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,r:12,life:5,damage:e.damage,color:e.color,friendly:false,sourceId:e.id});}
@@ -337,7 +353,28 @@ export class Game {
     this.player.hp=Math.min(this.player.maxHp,this.player.hp+8);
     this.sound.play('reward');
     if(!this.currentRoom.boss)this.ui.toast('星路已净化',this.currentRoom.reward===false?'此处已经安全 · 继续探索高层与支路':'星坛已显现 · 可领取祝福，也可以继续探索');
-    this.saveRun();
+    if(this.currentRoom.boss===WINTER_ID && this.roomState.defeated.includes('boss')){
+      this.exploration.winter='victory';this.saveRun();this.openWinterChoice();
+    }else this.saveRun();
+  }
+  openWinterChoice(){
+    if(this.exploration.winter!=='victory'||this.mode!=='playing')return;
+    this.mode='winterChoice';this.input.clear();this.ui.winterChoice(savedTraveler(this.catalog,this.characterId));
+  }
+  chooseWinter(returnTraveler){
+    if(this.mode!=='winterChoice'||this.exploration.winter!=='victory')return;
+    const card=savedTraveler(this.catalog,this.characterId);
+    const decision=returnTraveler?'returned':'stayed';
+    if(returnTraveler){
+      if(!card)return;
+      this.player.character=card;
+      this.player.charge=0;this.player.charging=false;this.player.bufferedPrimary=null;resetClassState(this);
+      this.stage?.preparePlayer(card,null);
+    }
+    this.exploration.winter=decision;
+    this.input.clear();this.mode='playing';this.ui.hideOverlay();this.sound.pause(false);
+    try{saveWinterDecision(localStorage,this.seed,this.characterId,decision);}
+    catch{this.ui.toast('本次选择暂未保存','请在下一盏归航灯旁休息并保存。');}
   }
   movePlatforms(dt){
     const p=this.player;
@@ -380,11 +417,17 @@ export class Game {
     if(this.recital){this.interaction=null;return null;}
     const r=this.currentRoom,p=this.player,state=this.roomState,options=[];
     const add=(type,target,label,detail='')=>{const d=Math.hypot(p.x-target.x,p.y-target.y);if(d<110)options.push({type,target,label,detail,d});};
+    const visitor=VISITORS[r.id];
+    if(visitor && this.roomClear)add('visitor',{x:visitor.x,y:r.ground},visitor.name,state.metVisitor?'再次交谈':'交谈');
+    if(!isBound(this.exploration.winter) && ARMORIES[r.id] && !state.gearClaimed)add('armory',{x:ARMORIES[r.id],y:r.ground},'打开武器箱',this.roomClear?'挑选一件武器':'先击退本区敌人');
     for(const d of r.doors){
       const status=doorStatus(d,this.exploration);
       add('door',d,status.open?'前往 '+getRoom(d.to).name:'封印 · '+getRoom(d.to).name,r.boss&&!this.roomClear?'先击败首领':status.reason);
     }
-    if(r.rest)add('rest',r.rest,'在灯旁休息','回复生命并记录位置');
+    if(r.rest){
+      const ready=nextForm(this.catalog,p.character) && this.boons.length>=EVOLUTION_BOONS;
+      add('rest',r.rest,ready?'归航灯 · 可进化':'在灯旁休息',ready?'休息后选择是否进化':'回复生命并记录位置');
+    }
     if(r.seal&&!this.exploration.flags[r.seal.flag])add('seal',r.seal,'唤醒 '+r.seal.name,this.sealGuardians().length?`还剩 ${this.sealGuardians().length} 名纹章守卫`:'解开主路封印 · 点亮归途');
     if(r.switch&&!this.exploration.flags[r.switch.flag])add('switch',r.switch,'启动 '+r.switch.name,'打开永久捷径');
     if(r.treasure&&!state.treasureClaimed)add('treasure',r.treasure,r.treasure.name,this.roomClear?'领取隐藏祝福':'净化此处的敌人后开启');
@@ -395,6 +438,17 @@ export class Game {
     if(this.mode!=='playing')return false;
     const action=this.findInteraction();if(!action)return false;
     const {type,target}=action;
+    if(type==='visitor'){
+      const guest=VISITORS[this.currentRoom.id];
+      this.mode='visitor';this.input.clear();this.roomState.metVisitor=true;
+      this.saveRun();this.ui.visitor(guest);return true;
+    }
+    if(type==='armory'){
+      if(!this.roomClear){this.ui.toast('武器箱被敌人守着','清空本区后再来领取');return false;}
+      const choices=weaponFinds(this);
+      if(!choices.length){this.ui.toast('没有新的适配武器','已获得的武器可在暂停菜单中查看');return false;}
+      this.mode='armory';this.input.clear();this.ui.weapons(choices);return true;
+    }
     if(type==='door'){
       const status=doorStatus(target,this.exploration);
       if(this.currentRoom.boss&&!this.roomClear){this.ui.toast('星门暂时封闭','击破首领星核后再继续');return false;}
@@ -405,7 +459,12 @@ export class Game {
       if(this.enemies.some(e=>e.hp>0&&Math.hypot(e.x-target.x,e.y-target.y)<350)){this.ui.toast('灯火周围仍有敌人','先让附近安静下来');return false;}
       this.player.hp=this.player.maxHp;this.player.shield=this.mods.shield||0;this.exploration.checkpoint=this.currentRoom.id;
       this.exploration.lamps||=[];if(!this.exploration.lamps.includes(this.currentRoom.id))this.exploration.lamps.push(this.currentRoom.id);
-      this.effect('nova',target.x,target.y-50,150,'#aeeed9',.8);this.sound.play('reward');this.saveRun(true);this.ui.toast('归航之灯已点亮','生命已回复 · 倒下后可以从这里继续');return true;
+      this.effect('nova',target.x,target.y-50,150,'#aeeed9',.8);this.sound.play('reward');this.saveRun(true);
+      const evolved=nextForm(this.catalog,this.player.character);
+      if(evolved && this.boons.length>=EVOLUTION_BOONS){
+        this.mode='evolution';this.input.clear();this.ui.evolution(this.player.character,evolved);
+      }else this.ui.toast('归航灯已点亮',evolved?`已获 ${this.boons.length}/${EVOLUTION_BOONS} 项祝福，集齐后可在灯旁进化`:'生命已回复，进度已保存');
+      return true;
     }
     if(type==='seal'){
       if(this.sealGuardians().length){this.ui.toast('纹章仍被守护',`击退 ${this.sealGuardians().length} 名纹章守卫后唤醒`);return false;}
@@ -422,6 +481,43 @@ export class Game {
     if(type==='treasure'&&!this.roomClear){this.ui.toast('秘藏仍被守护','先击退这个房间的所有敌人');return false;}
     if(type==='reward'||type==='treasure'){this.openReward(type==='treasure'?'treasure':'room');return true;}
     return false;
+  }
+  closeFind(){
+    if(!['armory','visitor'].includes(this.mode))return;
+    this.mode='playing';this.input.clear();this.ui.hideOverlay();
+  }
+  equipWeapon(id){
+    const claiming=this.mode==='armory';
+    if(isBound(this.exploration.winter) || this.recital || (!claiming && this.mode!=='paused'))return false;
+    const owned=this.exploration.gearIds||[];
+    const weapon=id==null?null:this.catalog?.weapons.find(w=>w.id===id);
+    if(id!=null && !canEquip(this.player.character,weapon))return false;
+    if(claiming){
+      if(!this.roomClear || !ARMORIES[this.currentRoom.id] || this.roomState.gearClaimed || !weaponFinds(this).some(w=>w.id===id))return false;
+      this.exploration.gearIds=[...owned,id];this.roomState.gearClaimed=true;
+    }else if(id!=null && !owned.includes(id))return false;
+    if(this.weapon!==weapon){
+      this.weapon=weapon;this.stage?.preparePlayer(this.player.character,weapon);
+    }
+    this.saveRun();
+    if(claiming){this.closeFind();this.sound.play('reward');this.ui.toast('已获得并装备',weapon.name);}
+    return true;
+  }
+  finishEvolution(accept){
+    if(this.mode!=='evolution')return false;
+    const player=this.player;
+    const evolved=nextForm(this.catalog,player.character);
+    this.mode='playing';this.input.clear();this.ui.hideOverlay();
+    if(!accept || !evolved || this.boons.length<EVOLUTION_BOONS)return false;
+    player.maxHp+=evolved.hp-player.character.hp;
+    player.hp=player.maxHp;
+    player.character=evolved;this.characterId=evolved.id;
+    this.saveRun(true);
+    // The stage uses the new portrait while its matching model is loading.
+    this.stage?.preparePlayer(evolved,this.weapon);
+    this.effect('resonance',player.x,player.y-60,180,evolved.color,.8);
+    this.sound.play('reward');this.ui.toast('进化完成',`${evolved.characterName} · 生命上限 ${player.maxHp}`);
+    return true;
   }
   openReward(source='room'){
     if(!this.roomClear||this.mode!=='playing')return;
@@ -488,12 +584,15 @@ export class Game {
       if(!state||typeof state!=='object'){delete saved.exploration.rooms[id];continue;}
       state.defeated=Array.isArray(state.defeated)?state.defeated.filter(x=>typeof x==='string'):[];
       state.relics=Array.isArray(state.relics)?state.relics.map(Boolean):[];
-      if(state.enemies!==undefined){state.enemies=Array.isArray(state.enemies)?state.enemies.filter(e=>e&&typeof e.spawnKey==='string'&&(ENEMY_TYPES[e.kind]||BOSS_TYPES[e.kind])&&[e.x,e.y,e.hp,e.maxHp].every(Number.isFinite)&&e.hp>0):undefined;}
+      if(state.enemies!==undefined){state.enemies=Array.isArray(state.enemies)?state.enemies.filter(e=>e&&typeof e.spawnKey==='string'&&(ENEMY_TYPES[e.kind]||BOSS_TYPES[e.kind]||e.kind===WINTER_ID)&&[e.x,e.y,e.hp,e.maxHp].every(Number.isFinite)&&e.hp>0):undefined;}
     }
     migrateChambers(saved);
-    if(!await this.start(c,!!saved.hard,weapon,null,{restoring:true}))return false;
+    if(!await this.start(c,!!saved.hard,weapon,null,{restoring:true,winterState:saved.exploration.winter}))return false;
     // start prepares the chosen model. Restore only data, never serialized actor objects.
     this.exploration=migrateExploration(saved.exploration);this.exploration.visited=(this.exploration.visited||[]).filter(id=>getRoom(id));
+    const acquired=Array.isArray(this.exploration.gearIds)?this.exploration.gearIds:[];
+    const available=new Set(this.catalog?.weapons.filter(w=>canEquip(c,w)).map(w=>w.id));
+    this.exploration.gearIds=[...new Set([...acquired,this.weapon?.id].filter(id=>available.has(id)))];
     this.exploration.flags||={};this.boons=[];this.mods={};
     for(const id of saved.boons){const b=BOONS.find(b=>b.id===id);if(b){this.boons.push(b);this.mods[b.stat]=(this.mods[b.stat]||0)+b.value;}}
     this.player.maxHp=c.hp+(this.mods.maxHp||0);
@@ -503,7 +602,9 @@ export class Game {
     this.loadRoom(saved.roomId);
     Object.assign(this.player,resumePosition(this.currentRoom,saved.player));
     this.camera=clamp(this.player.x-500,0,this.currentRoom.width-1440);this.cameraY=clamp(this.player.y-550,0,this.currentRoom.height-810);
-    this.saveRun();return true;
+    this.saveRun();
+    if(this.exploration.winter==='victory')this.openWinterChoice();
+    return true;
   }
   resumeCheckpoint(){return this.continueRun(true);}
   finish(victory){

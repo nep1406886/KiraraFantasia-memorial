@@ -34,14 +34,17 @@ def main():
             assert page.locator('.character-tile').count()==24
             page.locator('[data-filter="query"]').fill('宫子')
             page.locator('[data-filter="class"]').select_option('0')
-            page.locator('[data-filter="form"]').select_option('evolved')
+            page.locator('[data-filter="form"]').select_option('evolvable')
             page.wait_for_timeout(200);page.locator('.character-tile').first.click()
             selected=page.evaluate('window.__ASTERISM__.ui.selected');shot('02-library')
             page.locator('#library-detail [data-action="back-title"]').click()
-            page.locator('[data-action="weapons"]').click()
-            page.locator('[data-action="select-weapon"]').first.click()
-            weapon=page.evaluate('window.__ASTERISM__.ui.weapon.id');shot('03-weapons')
-            page.locator('[data-action="back-title"]').click();page.locator('[data-action="start"]').click();mode('playing')
+            page.locator('[data-action="start"]').click();mode('playing')
+            assert state('g.weapon') is None
+            fixture('Clear first armory and approach its chest',"g.loadRoom('moss-gallery');g.enemies=[];g.clearRoom();Object.assign(g.player,{x:540,y:g.currentRoom.ground});")
+            page.keyboard.press('e');mode('armory');shot('03-weapons')
+            page.locator('[data-action="select-weapon"]').first.click();mode('playing')
+            weapon=state('g.weapon.id')
+            fixture('Return to movement course',"g.loadRoom('dawn-gate');")
             page.wait_for_function(f'{G}.stage.status.playerReady')
             assert state('g.characterId')==selected and state('g.weapon.id')==weapon
             record('filter, select, equip, and corresponding model',{'character':selected,'weapon':weapon})

@@ -57,6 +57,10 @@ export function onGuard(g,precise) {
   if(precise){g.player.charge=1;g.player.skillCd=0;g.impact(1.5);}
 }
 export function classReadout(g) {
+  if(g.player.character.classId===-1){
+    const n=g.player.job?.snow||0;
+    return {label:'雪印',value:n,max:3,color:'#b7a1dd',ready:n===3,action:'飞雪',brief:'普攻结印 · 松手开花',hint:'命中积攒雪印，技能消耗雪印扩大霜花。'};
+  }
   const p=g.player,j=jobState(g),cls=p.character.classId||0;
   if(cls===0)return {label:'剑势',value:j.edge,max:3,color:'#d58e77',ready:j.follow>0||j.edge===3,
     brief:j.follow>0?'J 收刀追斩':j.edge===3?'蓄满 K 三重拔刀':'终段 / 挑空积势',hint:j.follow>0?'J 收刀追斩 · 窗口 '+j.follow.toFixed(1)+' 秒':'终段 / 挑空 / 闪身追击命中积势 → K 消耗剑势',action:j.follow>0?'收刀追斩':'连斩'};

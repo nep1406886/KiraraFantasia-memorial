@@ -28,6 +28,7 @@ export function nativeEffectFor(event, character = {}) {
   if(type==='choirCross')return {key:`ef_btl_priest_skill_02_${element}_02_01`,size:Math.min(400,event.r*1.5),frame:8,endFrame:27,sampleFrame:13,duration:.4,centered:true};
   if(type==='reactionBloom')return {key:`ef_btl_dmg_all_${element}_00`,size:event.r*1.7,frame:3,duration:.5,centered:true};
   if(event.ultimate||type==='ultimate'){
+    if(character.classId===-1)return null;
     const cls=character.classId||0;
     const [frame,endFrame,sampleFrame,duration]=[[38,51,40,.4],[20,43,24,.5],[20,39,24,.5],[38,51,40,.4],[35,52,40,.5]][cls];
     return {key:`ef_btl_${job}_skill_02_${element}_02_00`,size:(event.r||250)*2,frame,endFrame,sampleFrame,duration,centered:true,mirror:[0,3].includes(cls)&&event.dir>0};
@@ -52,7 +53,7 @@ export function nativeEffectFor(event, character = {}) {
   if (type === 'enemySlash') return { key: `ef_btl_dmg_enemy_attack_${event.attackKind || 'claw'}_01`, enemy: true, size: event.r * 1.7, mirror: event.dir < 0, duration: .4 };
   if (type === 'enemyImpact') return { key: `ef_btl_dmg_all_${event.element || 'earth'}_00`, size: Math.min(320, event.r * 1.8), duration: .55 };
   if (type === 'projectile') {
-    if(event.visual==='flask')return null;
+    if(event.visual==='flask'||event.visual==='snowflake')return null;
     if(event.visual==='blade')return {key:`ef_btl_fighter_attack_${element}_00`,size:event.r*4,frame:11,endFrame:17,sampleFrame:12,projectile:true,duration:.3,authoredDirection:-1,...projectilePose(event,-1)};
     if(event.visual==='lance')return {key:`ef_btl_knight_attack_${element}_00`,size:event.r*5,frame:12,endFrame:23,sampleFrame:16,projectile:true,duration:.3,authoredDirection:-1,...projectilePose(event,-1)};
     return { key: `ef_btl_magician_attack_${event.friendly ? element : 'moon'}_01`, size: event.r * 3.3, frame: 20, projectile: true, duration: .7, authoredDirection:1,...projectilePose(event) };

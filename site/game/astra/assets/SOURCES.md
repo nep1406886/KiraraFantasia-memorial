@@ -23,12 +23,13 @@
 | 内容 | 数量 | 使用方式 |
 | --- | ---: | --- |
 | 基础卡牌 | 685 | 全部进入角色选择目录 |
-| 进化形态 | 596 | 与基础形态独立选择 |
-| 可选形态合计 | 1,281 | 每个形态绑定自己的模型 ID、头像与头部动作 |
+| 进化形态 | 596 | 在基础卡详情预览，在城堡归航灯进化 |
+| 卡牌形态合计 | 1,281 | 每个形态绑定自己的模型 ID、卡面、头像与头部动作 |
 | 角色身份 / 作品 | 246 / 38 | 中文搜索与作品筛选 |
 | 独立角色模型 | 1,255 | 部分卡牌形态共享模型，按需加载 |
 | 完整卡牌图标 | 1,281 | `asset/img/rl/icon/<cardId>.webp` |
-| 本地全卡插画 | 373 | `asset/img/rl/card/<cardId>.webp`；只对已确认文件存在的卡牌提供 `cardArt` |
+| 本地全卡插画 | 1,281 | `asset/img/rl/card/<cardId>.webp`，按原作 `charauiresource/characard/characard_<cardId>.png` 的编号对应 |
+| 城堡彩蛋访客 | 3 | `site/imgs/original-characters` 的原作立绘，身份映射见 `site/asset/original-characters.js` |
 | 武器成长阶段 | 802 | 保留完整阶段记录，选装时按模型组合与归属合并最高阶段 |
 | 可选武器身份 | 224 | 合并同模型成长阶段后的数量，不等于武器文件数量 |
 | 独立武器模型 | 267 | 原作左右手挂点装配；通用武器限同职业，专武限所属基础卡及进化形态 |
@@ -39,6 +40,10 @@
 | 历史地图烘焙图 | 50 | 保留旧 mapkit 导出文件；小图标已退出当前主要场景，不放大成前景建筑 |
 
 目录记录全部卡牌形态；稀有度和进化不会直接造成横版战斗数值碾压。战斗生命、速度和伤害按五职业模板平衡。武器模型使用原作资源，武器对横版招式的伤害、范围、出手和蓄力加成是本游戏的玩法设计，不宣称复刻原作技能效果。
+
+三位访客使用 `Ankoku_Fuyu_Shyougun_StandPic_0.png`（暗黑冬将军）、`Shiroyagi_StandPic_0.png`（白山羊）和 `Ibis_StandPic_0.png`（伊比斯）。对白与纪念物为本作原创。
+
+暗黒冬将軍在 [ADVCharacterList](https://gitlab.com/kirafan/database/-/blob/master/advdatabase/ADVCharacterList.json) 的资源名为 `Ankoku_Fuyu_Shyougun`。剧情表登记姿势 0（常态）、1（战斗态势）。[资源清单](https://gitlab.com/kirafan/database/-/blob/master/assetBundle.csv) 还列有常态的 default、angry、happy、joy、shy、sorrow、surprise 七张脸部贴片。战斗与镜中影蓄势时使用[姿势 1](https://kirafan.gitlab.io/assets/buckets/standpic/ankoku_fuyu_shyougun/ankoku_fuyu_shyougun_standpic_1.png)，等比转存为 `winter/battle.webp`。战后对话图 `winter/fireside.webp` 在常态原图左上坐标 (176, 34) 叠加[喜悦表情](https://kirafan.gitlab.io/assets/buckets/standpic/ankoku_fuyu_shyougun/ankoku_fuyu_shyougun_face_0_joy.png)，裁出 (38, 0) 至 (512, 485) 的半身像。
 
 ## 运行时模型与性能边界
 
@@ -79,7 +84,7 @@
 
 ## 角色模型验证记录（2026-11-26）
 
-静态验证逐一检查了 1,281 个形态的图标、身份、模型与职业动作引用；373 张插画白名单；802 武器阶段与装备归属；完整 manifest 中角色、敌人、武器、职业动作及专属动作的本地文件。全部通过。没有逐个实例化和人工观测全部 1,255 个角色模型。
+静态测试检查全部 1,281 个形态的卡号、星级、图标、卡面、模型与职业动作引用，核对 802 个武器阶段的装备归属，并检查资源清单中模型与动作的本地文件。以下浏览器测试抽样检查模型的实际表现。
 
 浏览器抽样加载了以下五职业进化形态及各自专武，检查真实武器挂载、朝向、颜色、地面锚点和动作根位移：
 

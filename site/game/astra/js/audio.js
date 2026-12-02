@@ -11,6 +11,7 @@ const TRACKS = {
   boss_warden: '../../audio/bgm/bgm_battle_5_0.mp3',
   boss_colossus: '../../audio/bgm/bgm_battle_8_0.mp3',
   boss_eclipse: '../../audio/bgm/bgm_battle_12_0.mp3',
+  'boss_winter-general': '../../audio/bgm/bgm_battle_5_0.mp3',
   boss_lyre: '../../audio/bgm/bgm_battle_6_0.mp3',
   victory: '../../audio/bgm/bgm_battle_win_0.mp3',
 };
